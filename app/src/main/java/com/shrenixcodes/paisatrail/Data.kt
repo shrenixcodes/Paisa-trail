@@ -18,7 +18,7 @@ interface ExpenseDao {
     @Query("SELECT * FROM Expense ORDER BY createdAt DESC")
     fun all(): Flow<List<Expense>>
 
-    @Insert suspend fun add(expense: Expense)
+    @Upsert suspend fun save(expense: Expense)
     @Delete suspend fun delete(expense: Expense)
 }
 

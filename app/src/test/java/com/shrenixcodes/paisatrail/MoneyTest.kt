@@ -14,6 +14,11 @@ class MoneyTest {
             .forEach { assertNull(it, parsePaise(it)) }
     }
 
+    @Test fun roundTripsEditText() {
+        listOf(5L, 100_00L, 120_50L, 1234567_89L).forEach { assertEquals(it, parsePaise(paiseInput(it))) }
+        assertEquals("100", paiseInput(100_00))
+    }
+
     @Test fun formatsIndianGrouping() {
         assertEquals("₹0.05", formatPaise(5))
         assertEquals("₹999.00", formatPaise(999_00))

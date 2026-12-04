@@ -6,6 +6,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -32,6 +33,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneOffset
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
@@ -47,8 +50,9 @@ private fun localDay(millis: Long): LocalDate =
     Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
 
 @Composable
-fun HomeScreen(expenses: List<Expense>?, onAdd: (Expense) -> Unit, onDelete: (Expense) -> Unit) {
-    var adding by rememberSaveable { mutableStateOf(false) }
+fun HomeScreen(expenses: List<Expense>?, onSave: (Expense) -> Unit, onDelete: (Expense) -> Unit) {
+    // null = closed, 0 = new expense, otherwise the id being edited
+    var sheetId by rememberSaveable { mutableStateOf<Long?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -59,14 +63,14 @@ fun HomeScreen(expenses: List<Expense>?, onAdd: (Expense) -> Unit, onDelete: (Ex
             val result = snackbar.showSnackbar(
                 "Deleted ${formatPaise(e.paise)}", actionLabel = "Undo", duration = SnackbarDuration.Long,
             )
-            if (result == SnackbarResult.ActionPerformed) onAdd(e)
+            if (result == SnackbarResult.ActionPerformed) onSave(e)
         }
     }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("Paisa Trail", fontWeight = FontWeight.SemiBold) }) },
         snackbarHost = { SnackbarHost(snackbar) },
-        floatingActionButton = { AddButton { adding = true } },
+        floatingActionButton = { AddButton { sheetId = 0L } },
     ) { padding ->
         if (expenses == null) return@Scaffold
         val today = LocalDate.now()
@@ -90,13 +94,16 @@ fun HomeScreen(expenses: List<Expense>?, onAdd: (Expense) -> Unit, onDelete: (Ex
                     }
                 }
                 items(list, key = { it.id }) { e ->
-                    Box(Modifier.animateItem()) { ExpenseRow(e) { delete(e) } }
+                    Box(Modifier.animateItem()) { ExpenseRow(e, onEdit = { sheetId = e.id }) { delete(e) } }
                 }
             }
         }
     }
 
-    if (adding) AddSheet(onAdd = onAdd, onClose = { adding = false })
+    sheetId?.let { id ->
+        val initial = expenses?.find { it.id == id }
+        if (id == 0L || initial != null) AddSheet(initial, onSave = onSave, onClose = { sheetId = null })
+    }
 }
 
 @Composable
@@ -155,7 +162,7 @@ private fun EmptyState() {
 }
 
 @Composable
-private fun ExpenseRow(e: Expense, onDelete: () -> Unit) {
+private fun ExpenseRow(e: Expense, onEdit: () -> Unit, onDelete: () -> Unit) {
     val density = LocalDensity.current
     // Deliberately not saveable: an undone expense must come back un-swiped.
     val state = remember(e.id) {
@@ -179,6 +186,7 @@ private fun ExpenseRow(e: Expense, onDelete: () -> Unit) {
         },
     ) {
         ListItem(
+            modifier = Modifier.clickable(onClickLabel = "Edit", onClick = onEdit),
             leadingContent = {
                 Box(
                     Modifier.size(44.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
@@ -193,23 +201,28 @@ private fun ExpenseRow(e: Expense, onDelete: () -> Unit) {
 }
 
 @Composable
-private fun AddSheet(onAdd: (Expense) -> Unit, onClose: () -> Unit) {
-    var amount by rememberSaveable { mutableStateOf("") }
-    var note by rememberSaveable { mutableStateOf("") }
-    var category by rememberSaveable { mutableStateOf(categories.keys.first()) }
+private fun AddSheet(initial: Expense?, onSave: (Expense) -> Unit, onClose: () -> Unit) {
+    val today = LocalDate.now()
+    var amount by rememberSaveable { mutableStateOf(initial?.let { paiseInput(it.paise) } ?: "") }
+    var note by rememberSaveable { mutableStateOf(initial?.note ?: "") }
+    var category by rememberSaveable { mutableStateOf(initial?.category ?: categories.keys.first()) }
+    var epochDay by rememberSaveable { mutableStateOf((initial?.let { localDay(it.createdAt) } ?: today).toEpochDay()) }
+    var picking by rememberSaveable { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
     val paise = parsePaise(amount)
+    val day = LocalDate.ofEpochDay(epochDay)
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
 
     ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet) {
         // The sheet's window may not be attached yet on some devices; a missed focus is harmless.
-        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        LaunchedEffect(Unit) { if (initial == null) runCatching { focus.requestFocus() } }
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp).imePadding(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            Text(if (initial == null) "New expense" else "Edit expense", style = MaterialTheme.typography.titleLarge)
             OutlinedTextField(
                 amount, { amount = it },
                 label = { Text("Amount") },
@@ -234,15 +247,43 @@ private fun AddSheet(onAdd: (Expense) -> Unit, onClose: () -> Unit) {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
+            AssistChip(onClick = { picking = true }, label = { Text("📅  ${dayLabel(day, today)}") })
             Button(
                 onClick = {
                     saved = true
-                    onAdd(Expense(paise = paise!!, category = category, note = note.trim()))
+                    // Keep the original time when the day is unchanged so the entry keeps its place in the list.
+                    val createdAt = if (initial != null && localDay(initial.createdAt) == day) initial.createdAt
+                    else day.atTime(LocalTime.now()).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    onSave(Expense(initial?.id ?: 0, paise!!, category, note.trim(), createdAt))
                     scope.launch { sheet.hide() }.invokeOnCompletion { onClose() }
                 },
                 enabled = paise != null && !saved,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text("Save expense") }
+            ) { Text(if (initial == null) "Save expense" else "Save changes") }
         }
+    }
+
+    if (picking) {
+        // DatePicker works in UTC midnights; no future dates.
+        val picker = rememberDatePickerState(
+            initialSelectedDateMillis = day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long) =
+                    Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate() <= today
+                override fun isSelectableYear(year: Int) = year <= today.year
+            },
+        )
+        DatePickerDialog(
+            onDismissRequest = { picking = false },
+            confirmButton = {
+                TextButton({
+                    picker.selectedDateMillis?.let {
+                        epochDay = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
+                    }
+                    picking = false
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton({ picking = false }) { Text("Cancel") } },
+        ) { DatePicker(picker) }
     }
 }

@@ -11,6 +11,10 @@ fun parsePaise(text: String): Long? {
     return plain.toBigDecimal().movePointRight(2).toLong().takeIf { it > 0 }
 }
 
+/** Paise back to editable text: 12050 -> "120.50", 10000 -> "100". */
+fun paiseInput(paise: Long): String =
+    if (paise % 100 == 0L) "${paise / 100}" else "${paise / 100}.${(paise % 100).toString().padStart(2, '0')}"
+
 /** Indian grouping: 12345678 paise -> "₹1,23,456.78". Built by hand so digits stay ASCII in any locale. */
 fun formatPaise(paise: Long): String {
     val rupees = (paise / 100).toString()
