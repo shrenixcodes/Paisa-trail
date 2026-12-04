@@ -15,8 +15,8 @@ fun toCsv(expenses: List<Expense>, zone: ZoneId = ZoneId.systemDefault()): Strin
         }
     }
 
-/** Quote cells with commas, quotes or newlines; neutralise leading =+-@ so spreadsheets don't run formulas. */
+/** Quote cells with commas, quotes or newlines; neutralise leading = + - @ tab and CR so spreadsheets don't run formulas. */
 private fun cell(text: String): String {
-    val safe = if (text.isNotEmpty() && text[0] in "=+-@") "'$text" else text
+    val safe = if (text.isNotEmpty() && text[0] in "=+-@\t\r") "'$text" else text
     return if (safe.any { it in ",\"\n\r" }) "\"" + safe.replace("\"", "\"\"") + "\"" else safe
 }

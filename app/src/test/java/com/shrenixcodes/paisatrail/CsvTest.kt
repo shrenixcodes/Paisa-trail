@@ -19,5 +19,6 @@ class CsvTest {
                 "1970-01-01 00:00,99,Bills,'=SUM(A1)\n",
             csv,
         )
+        assert(toCsv(listOf(Expense(3, 100, "Food", "\t=1+1", 0)), ZoneOffset.UTC).endsWith(",'\t=1+1\n"))
     }
 }
