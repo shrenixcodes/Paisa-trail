@@ -4,8 +4,11 @@ package com.shrenixcodes.paisatrail
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.animation.*
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -140,7 +143,9 @@ fun HomeScreen(expenses: List<Expense>?, onSave: (Expense) -> Unit, onDelete: (E
             }
             if (inMonth.isNotEmpty()) {
                 item(key = "filters") {
-                    Filters(query, { query = it }, filter, { filter = it })
+                    Box(Modifier.animateItem()) {
+                        Filters(query, { query = it }, filter, { filter = it })
+                    }
                 }
                 if (shown.isEmpty()) item(key = "no-match") {
                     Text(
@@ -246,15 +251,31 @@ private fun Summary(month: YearMonth, list: List<Expense>, onMonth: (YearMonth) 
 
 @Composable
 private fun MonthLabel(month: YearMonth, modifier: Modifier) =
-    Text(month.format(monthFormat), modifier, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+    // Slides in from the side you navigated toward: spatial consistency.
+    AnimatedContent(
+        month, modifier,
+        transitionSpec = {
+            val dir = if (targetState > initialState) 1 else -1
+            (slideInHorizontally(tween(220, easing = easeOut)) { it / 5 * dir } + fadeIn(tween(220, easing = easeOut)))
+                .togetherWith(slideOutHorizontally(tween(160, easing = easeOut)) { -it / 5 * dir } + fadeOut(tween(120)))
+        },
+        label = "month",
+    ) { Text(it.format(monthFormat), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium) }
 
 @Composable
 private fun Total(paise: Long) =
-    Text(formatPaise(paise), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+    AnimatedContent(
+        paise,
+        transitionSpec = {
+            val dir = if (targetState > initialState) 1 else -1
+            (slideInVertically(tween(200, easing = easeOut)) { it / 3 * dir } + fadeIn(tween(200, easing = easeOut)))
+                .togetherWith(slideOutVertically(tween(150, easing = easeOut)) { -it / 3 * dir } + fadeOut(tween(100)))
+        },
+        label = "total",
+    ) { Text(formatPaise(it), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold) }
 
 @Composable
-private fun CategoryBar(fraction: Float) =
-    LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+private fun CategoryBar(fraction: Float) = ProgressBar(fraction, MaterialTheme.colorScheme.primary)
 
 @Composable
 private fun DailyChart(month: YearMonth, list: List<Expense>) {
@@ -262,7 +283,9 @@ private fun DailyChart(month: YearMonth, list: List<Expense>) {
     list.forEach { perDay[localDay(it.createdAt).dayOfMonth - 1] += it.paise }
     val peak = perDay.indices.maxBy { perDay[it] }
     val max = perDay[peak].coerceAtLeast(1)
-    val grow = 1f
+    // Bars grow in when a month is opened; read only in the draw phase, so no recomposition per frame.
+    val grow = remember(month) { Animatable(0f) }
+    LaunchedEffect(month) { grow.animateTo(1f, tween(350, easing = easeOut)) }
     val bar = MaterialTheme.colorScheme.primary
     val description = "Daily spending chart. Highest: ${formatPaise(perDay[peak])} on " +
         month.atDay(peak + 1).format(DateTimeFormatter.ofPattern("d MMM"))
@@ -271,7 +294,7 @@ private fun DailyChart(month: YearMonth, list: List<Expense>) {
         val w = slot * 0.6f
         perDay.forEachIndexed { i, paise ->
             if (paise == 0L) return@forEachIndexed
-            val h = maxOf(size.height * paise / max, 3.dp.toPx()) * grow
+            val h = maxOf(size.height * paise / max, 3.dp.toPx()) * grow.value
             drawRoundRect(bar, Offset(i * slot + (slot - w) / 2, size.height - h), Size(w, h), CornerRadius(w / 2))
         }
     }
@@ -292,8 +315,11 @@ private fun BudgetBar(spent: Long, budget: Long) {
 }
 
 @Composable
-private fun ProgressBar(fraction: Float, color: Color) =
-    LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth(), color = color)
+private fun ProgressBar(fraction: Float, color: Color) {
+    val shown by animateFloatAsState(fraction, tween(300, easing = easeOut), label = "progress")
+    val tint by animateColorAsState(color, tween(200), label = "progressColor")
+    LinearProgressIndicator(progress = { shown }, modifier = Modifier.fillMaxWidth(), color = tint)
+}
 
 @Composable
 private fun BudgetDialog(current: Long, onSet: (Long) -> Unit) {
@@ -342,6 +368,15 @@ private fun Filters(query: String, onQuery: (String) -> Unit, filter: String?, o
 
 @Composable
 private fun EmptyState() {
+    // Fades and rises in once, on a first-ever launch.
+    val shown = remember { MutableTransitionState(false).apply { targetState = true } }
+    AnimatedVisibility(shown, enter = fadeIn(tween(300, easing = easeOut)) + slideInVertically(tween(300, easing = easeOut)) { it / 8 }) {
+        EmptyStateContent()
+    }
+}
+
+@Composable
+private fun EmptyStateContent() {
     Column(Modifier.fillMaxWidth().padding(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text("🪙", style = MaterialTheme.typography.displayMedium)
         Text("No expenses yet", style = MaterialTheme.typography.titleMedium)
