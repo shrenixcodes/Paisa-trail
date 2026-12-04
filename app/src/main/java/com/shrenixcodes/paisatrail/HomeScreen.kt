@@ -76,6 +76,7 @@ fun HomeScreen(
     expenses: List<Expense>?,
     onSave: (Expense) -> Unit,
     onDelete: (Expense) -> Unit,
+    today: LocalDate = LocalDate.now(),
     request: AddRequest? = null,
     onRequestHandled: () -> Unit = {},
 ) {
@@ -142,7 +143,6 @@ fun HomeScreen(
         floatingActionButton = { AddButton { openSheet(0L) } },
     ) { padding ->
         if (expenses == null) return@Scaffold
-        val today = LocalDate.now()
         val inMonth = expenses.filter { YearMonth.from(localDay(it.createdAt)) == month }
         val shown = inMonth.filter {
             (filter == null || it.category == filter) &&
@@ -155,7 +155,7 @@ fun HomeScreen(
         ) {
             item(key = "summary") {
                 Summary(
-                    month, inMonth,
+                    month, inMonth, today,
                     previous = expenses.filter { YearMonth.from(localDay(it.createdAt)) == month.minusMonths(1) }.sumOf { it.paise },
                     onMonth = { monthKey = it.key() }, budget = budget, onBudget = { editingBudget = true })
             }
@@ -242,7 +242,7 @@ private fun AddButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun Summary(month: YearMonth, list: List<Expense>, previous: Long, onMonth: (YearMonth) -> Unit, budget: Long, onBudget: () -> Unit) {
+private fun Summary(month: YearMonth, list: List<Expense>, today: LocalDate, previous: Long, onMonth: (YearMonth) -> Unit, budget: Long, onBudget: () -> Unit) {
     val total = list.sumOf { it.paise }
     Card(
         Modifier.fillMaxWidth().padding(16.dp),
@@ -258,7 +258,7 @@ private fun Summary(month: YearMonth, list: List<Expense>, previous: Long, onMon
                 TextButton(
                     { onMonth(month.plusMonths(1)) },
                     Modifier.semantics { contentDescription = "Next month" },
-                    enabled = month < YearMonth.now(),
+                    enabled = month < YearMonth.from(today),
                 ) { Text("›", style = MaterialTheme.typography.titleLarge) }
             }
             Column {
@@ -273,8 +273,8 @@ private fun Summary(month: YearMonth, list: List<Expense>, previous: Long, onMon
                 }
             }
             if (total > 0) DailyChart(month, list)
-            if (month == YearMonth.now()) {
-                projectMonth(total, LocalDate.now().dayOfMonth, month.lengthOfMonth())?.let { projected ->
+            if (month == YearMonth.from(today)) {
+                projectMonth(total, today.dayOfMonth, month.lengthOfMonth())?.let { projected ->
                     val overBudget = budget > 0 && projected > budget
                     Text(
                         "On pace for ${formatPaise(projected)} by month end" + if (overBudget) " — above budget" else "",

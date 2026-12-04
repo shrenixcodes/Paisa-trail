@@ -8,17 +8,34 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalDateTime
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val request = mutableStateOf<AddRequest?>(null)
+    private val today = mutableStateOf(LocalDate.now())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Only on a fresh start: after rotation the sheet's own state is restored instead.
         if (savedInstanceState == null) handle(intent)
+        // Refresh the date whenever the app is visible and again at each midnight while it stays open.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    today.value = LocalDate.now()
+                    val now = LocalDateTime.now()
+                    delay(Duration.between(now, now.toLocalDate().plusDays(1).atStartOfDay()).toMillis() + 1_000)
+                }
+            }
+        }
         val dao = AppDb.get(this).expenses()
         val all = dao.all()
         setContent {
@@ -29,6 +46,7 @@ class MainActivity : ComponentActivity() {
                     expenses,
                     onSave = { appScope.launch { dao.save(it) } },
                     onDelete = { appScope.launch { dao.delete(it) } },
+                    today = today.value,
                     request = request.value,
                     onRequestHandled = { request.value = null },
                 )
