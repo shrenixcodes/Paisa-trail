@@ -7,11 +7,14 @@ An offline-first Android expense tracker that aims to turn UPI payment alerts in
 ## Features
 
 - [x] Manual expense entry
-- [ ] Categories and monthly summaries
+- [x] Categories and monthly summaries
+- [x] Edit entries and pick past dates
+- [x] Swipe to delete, with Undo
+- [x] Dark mode
 - [x] Local storage with Room
 - [ ] UPI payment alert parsing (opt-in notification access)
 - [ ] Spending charts
-- [ ] CSV export
+- [x] CSV export (share sheet)
 
 ## Stack
 
@@ -19,7 +22,7 @@ Kotlin, Jetpack Compose, Material 3, Room
 
 ## Privacy goal
 
-Payment data stays on your device.
+Payment data stays on your device: no network permission, and backups and device transfers are switched off.
 
 ## Build
 

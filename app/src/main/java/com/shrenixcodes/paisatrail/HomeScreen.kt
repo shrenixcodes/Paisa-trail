@@ -226,7 +226,7 @@ private fun AddSheet(initial: Expense?, onSave: (Expense) -> Unit, onClose: () -
     var amount by rememberSaveable { mutableStateOf(initial?.let { paiseInput(it.paise) } ?: "") }
     var note by rememberSaveable { mutableStateOf(initial?.note ?: "") }
     var category by rememberSaveable { mutableStateOf(initial?.category ?: categories.keys.first()) }
-    var epochDay by rememberSaveable { mutableStateOf((initial?.let { localDay(it.createdAt) } ?: today).toEpochDay()) }
+    var epochDay by rememberSaveable { mutableLongStateOf((initial?.let { localDay(it.createdAt) } ?: today).toEpochDay()) }
     var picking by rememberSaveable { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
     val paise = parsePaise(amount)
