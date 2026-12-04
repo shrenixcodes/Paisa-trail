@@ -142,7 +142,10 @@ fun HomeScreen(
             contentPadding = PaddingValues(bottom = 96.dp),
         ) {
             item(key = "summary") {
-                Summary(month, inMonth, onMonth = { monthKey = it.key() }, budget = budget, onBudget = { editingBudget = true })
+                Summary(
+                    month, inMonth,
+                    previous = expenses.filter { YearMonth.from(localDay(it.createdAt)) == month.minusMonths(1) }.sumOf { it.paise },
+                    onMonth = { monthKey = it.key() }, budget = budget, onBudget = { editingBudget = true })
             }
             when {
                 expenses.isEmpty() -> item(key = "empty") { EmptyState() }
@@ -218,7 +221,7 @@ private fun AddButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun Summary(month: YearMonth, list: List<Expense>, onMonth: (YearMonth) -> Unit, budget: Long, onBudget: () -> Unit) {
+private fun Summary(month: YearMonth, list: List<Expense>, previous: Long, onMonth: (YearMonth) -> Unit, budget: Long, onBudget: () -> Unit) {
     val total = list.sumOf { it.paise }
     Card(
         Modifier.fillMaxWidth().padding(16.dp),
@@ -240,6 +243,13 @@ private fun Summary(month: YearMonth, list: List<Expense>, onMonth: (YearMonth) 
             Column {
                 Text("Spent", style = MaterialTheme.typography.labelLarge)
                 Total(total)
+                changeLabel(total, previous)?.let {
+                    Text(
+                        "$it vs ${month.minusMonths(1).format(DateTimeFormatter.ofPattern("MMMM"))}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+                    )
+                }
             }
             if (total > 0) DailyChart(month, list)
             if (budget > 0) BudgetBar(total, budget)

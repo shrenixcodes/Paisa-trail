@@ -15,6 +15,17 @@ fun parsePaise(text: String): Long? {
 fun paiseInput(paise: Long): String =
     if (paise % 100 == 0L) "${paise / 100}" else "${paise / 100}.${(paise % 100).toString().padStart(2, '0')}"
 
+/** "↑ 12%" style change from [previous] to [current]; null when there is nothing to compare. */
+fun changeLabel(current: Long, previous: Long): String? {
+    if (previous <= 0 || current <= 0) return null
+    val pct = (current - previous) * 100 / previous
+    return when {
+        pct > 0 -> "↑ $pct%"
+        pct < 0 -> "↓ ${-pct}%"
+        else -> "Same"
+    }
+}
+
 /** Indian grouping: 12345678 paise -> "₹1,23,456.78". Built by hand so digits stay ASCII in any locale. */
 fun formatPaise(paise: Long): String {
     val rupees = (paise / 100).toString()

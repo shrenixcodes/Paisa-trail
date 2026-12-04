@@ -19,6 +19,13 @@ class MoneyTest {
         assertEquals("100", paiseInput(100_00))
     }
 
+    @Test fun comparesMonths() {
+        assertEquals("↑ 50%", changeLabel(150, 100))
+        assertEquals("↓ 25%", changeLabel(75, 100))
+        assertEquals("Same", changeLabel(100, 100))
+        assertNull(changeLabel(100, 0))
+    }
+
     @Test fun formatsIndianGrouping() {
         assertEquals("₹0.05", formatPaise(5))
         assertEquals("₹999.00", formatPaise(999_00))
