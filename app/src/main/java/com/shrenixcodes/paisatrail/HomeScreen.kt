@@ -399,7 +399,7 @@ private fun BudgetDialog(current: Long, onSet: (Long) -> Unit) {
 private fun Filters(query: String, onQuery: (String) -> Unit, filter: String?, onFilter: (String?) -> Unit) {
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
-            query, { if (it.length <= 60) onQuery(it) },
+            query, { onQuery(it.take(60)) },
             placeholder = { Text("Search notes") },
             leadingIcon = { Text("🔍") },
             trailingIcon = if (query.isEmpty()) null else ({ TextButton({ onQuery("") }) { Text("Clear") } }),
@@ -519,7 +519,7 @@ private fun AddSheet(initial: Expense?, prefillPaise: Long?, onSave: (Expense) -
                 }
             }
             OutlinedTextField(
-                note, { if (it.length <= 60) note = it },
+                note, { note = it.take(60) },
                 label = { Text("Note (optional)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
