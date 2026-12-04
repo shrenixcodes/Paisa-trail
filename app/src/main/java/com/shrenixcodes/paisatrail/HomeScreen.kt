@@ -2,6 +2,7 @@
 
 package com.shrenixcodes.paisatrail
 
+import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -24,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -60,6 +62,10 @@ private fun localDay(millis: Long): LocalDate =
 @Composable
 fun HomeScreen(expenses: List<Expense>?, onSave: (Expense) -> Unit, onDelete: (Expense) -> Unit) {
     // null = closed, 0 = new expense, otherwise the id being edited
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
+    var budget by remember { mutableLongStateOf(prefs.getLong("budget", 0L)) }
+    var editingBudget by rememberSaveable { mutableStateOf(false) }
     var sheetId by rememberSaveable { mutableStateOf<Long?>(null) }
     var monthKey by rememberSaveable { mutableIntStateOf(YearMonth.now().key()) }
     val month = YearMonth.of(monthKey / 12, monthKey % 12 + 1)
@@ -82,7 +88,6 @@ fun HomeScreen(expenses: List<Expense>?, onSave: (Expense) -> Unit, onDelete: (E
             TopAppBar(
                 title = { Text("Paisa Trail", fontWeight = FontWeight.SemiBold) },
                 actions = {
-                    val context = LocalContext.current
                     TextButton(
                         onClick = {
                             // ponytail: CSV goes as share text; a FileProvider is needed once histories near ~500 KB.
@@ -109,7 +114,7 @@ fun HomeScreen(expenses: List<Expense>?, onSave: (Expense) -> Unit, onDelete: (E
             contentPadding = PaddingValues(bottom = 96.dp),
         ) {
             item(key = "summary") {
-                Summary(month, inMonth, onMonth = { monthKey = it.key() })
+                Summary(month, inMonth, onMonth = { monthKey = it.key() }, budget = budget, onBudget = { editingBudget = true })
             }
             when {
                 expenses.isEmpty() -> item(key = "empty") { EmptyState() }
@@ -139,6 +144,12 @@ fun HomeScreen(expenses: List<Expense>?, onSave: (Expense) -> Unit, onDelete: (E
         }
     }
 
+    if (editingBudget) BudgetDialog(budget) {
+        budget = it
+        prefs.edit().putLong("budget", it).apply()
+        editingBudget = false
+    }
+
     sheetId?.let { id ->
         val initial = expenses?.find { it.id == id }
         if (id == 0L || initial != null) AddSheet(
@@ -163,7 +174,7 @@ private fun AddButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun Summary(month: YearMonth, list: List<Expense>, onMonth: (YearMonth) -> Unit) {
+private fun Summary(month: YearMonth, list: List<Expense>, onMonth: (YearMonth) -> Unit, budget: Long, onBudget: () -> Unit) {
     val total = list.sumOf { it.paise }
     Card(
         Modifier.fillMaxWidth().padding(16.dp),
@@ -185,6 +196,10 @@ private fun Summary(month: YearMonth, list: List<Expense>, onMonth: (YearMonth) 
             Column {
                 Text("Spent", style = MaterialTheme.typography.labelLarge)
                 Total(total)
+            }
+            if (budget > 0) BudgetBar(total, budget)
+            TextButton(onBudget, contentPadding = PaddingValues(0.dp)) {
+                Text(if (budget > 0) "Edit budget" else "Set a monthly budget")
             }
             list.groupBy { it.category }
                 .mapValues { (_, items) -> items.sumOf { it.paise } }
@@ -215,6 +230,48 @@ private fun Total(paise: Long) =
 @Composable
 private fun CategoryBar(fraction: Float) =
     LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+
+@Composable
+private fun BudgetBar(spent: Long, budget: Long) {
+    val over = spent > budget
+    val color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            if (over) "${formatPaise(spent - budget)} over budget" else "${formatPaise(budget - spent)} left of ${formatPaise(budget)}",
+            color = if (over) MaterialTheme.colorScheme.error else Color.Unspecified,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        ProgressBar((spent.toFloat() / budget).coerceIn(0f, 1f), color)
+    }
+}
+
+@Composable
+private fun ProgressBar(fraction: Float, color: Color) =
+    LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth(), color = color)
+
+@Composable
+private fun BudgetDialog(current: Long, onSet: (Long) -> Unit) {
+    var text by rememberSaveable { mutableStateOf(if (current > 0) paiseInput(current) else "") }
+    val paise = parsePaise(text)
+    AlertDialog(
+        onDismissRequest = { onSet(current) },
+        title = { Text("Monthly budget") },
+        text = {
+            OutlinedTextField(
+                text, { text = it },
+                prefix = { Text("₹ ") },
+                isError = text.isNotEmpty() && paise == null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+            )
+        },
+        confirmButton = { TextButton({ onSet(paise!!) }, enabled = paise != null) { Text("Save") } },
+        dismissButton = {
+            if (current > 0) TextButton({ onSet(0) }) { Text("Remove") }
+            else TextButton({ onSet(current) }) { Text("Cancel") }
+        },
+    )
+}
 
 @Composable
 private fun EmptyState() {
