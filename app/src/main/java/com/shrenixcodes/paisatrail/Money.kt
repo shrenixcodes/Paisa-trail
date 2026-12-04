@@ -1,6 +1,6 @@
 package com.shrenixcodes.paisatrail
 
-private val amountPattern = Regex("""(\d{1,9}|\d{1,3}(,\d{2,3})*,\d{3})(\.\d{1,2})?""")
+private val amountPattern = Regex("""(\d{1,9}|\d{1,3}(,\d{2,3})*,\d{3})(\.\d{1,2})?|\.\d{1,2}""")
 
 /** Rupee text ("1,250.5", "₹ 80") to paise. Null unless a positive amount with at most 2 decimals. */
 fun parsePaise(text: String): Long? {

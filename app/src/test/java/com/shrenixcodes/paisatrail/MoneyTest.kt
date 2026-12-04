@@ -8,9 +8,10 @@ class MoneyTest {
     @Test fun parsesRupees() {
         assertEquals(12050L, parsePaise(" 120.5 "))
         assertEquals(100L, parsePaise("1"))
+        assertEquals(50L, parsePaise(".5"))
         assertEquals(120000_00L, parsePaise("1,20,000"))
         assertEquals(1234567_50L, parsePaise("₹ 1,234,567.50"))
-        listOf("", "0", "-5", "1.234", "abc", "1e5", "12,5", "1,,000", "1234567890")
+        listOf("", ".", ".0", "0", "-5", "1.234", "abc", "1e5", "12,5", "1,,000", "1234567890")
             .forEach { assertNull(it, parsePaise(it)) }
     }
 
