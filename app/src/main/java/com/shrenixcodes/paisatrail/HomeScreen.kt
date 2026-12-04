@@ -69,7 +69,14 @@ private fun localDay(millis: Long): LocalDate =
     Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
 
 @Composable
-fun HomeScreen(expenses: List<Expense>?, onSave: (Expense) -> Unit, onDelete: (Expense) -> Unit) {
+fun HomeScreen(
+    expenses: List<Expense>?,
+    onSave: (Expense) -> Unit,
+    onDelete: (Expense) -> Unit,
+    request: AddRequest? = null,
+    onRequestHandled: () -> Unit = {},
+) {
+    var prefill by rememberSaveable { mutableStateOf<Long?>(null) }
     // null = closed, 0 = new expense, otherwise the id being edited
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
@@ -78,6 +85,12 @@ fun HomeScreen(expenses: List<Expense>?, onSave: (Expense) -> Unit, onDelete: (E
     var sheetId by rememberSaveable { mutableStateOf<Long?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(request) {
+        if (request == null) return@LaunchedEffect
+        prefill = request.paise
+        sheetId = 0L
+        onRequestHandled()
+    }
     var monthKey by rememberSaveable { mutableIntStateOf(YearMonth.now().key()) }
     val month = YearMonth.of(monthKey / 12, monthKey % 12 + 1)
     val snackbar = remember { SnackbarHostState() }
@@ -184,8 +197,9 @@ fun HomeScreen(expenses: List<Expense>?, onSave: (Expense) -> Unit, onDelete: (E
         val initial = expenses?.find { it.id == id }
         if (id == 0L || initial != null) AddSheet(
             initial,
+            prefillPaise = prefill,
             onSave = { onSave(it); monthKey = YearMonth.from(localDay(it.createdAt)).key() },
-            onClose = { sheetId = null })
+            onClose = { sheetId = null; prefill = null })
     }
 }
 
@@ -425,9 +439,9 @@ private fun ExpenseRow(e: Expense, onEdit: () -> Unit, onDelete: () -> Unit) {
 }
 
 @Composable
-private fun AddSheet(initial: Expense?, onSave: (Expense) -> Unit, onClose: () -> Unit) {
+private fun AddSheet(initial: Expense?, prefillPaise: Long?, onSave: (Expense) -> Unit, onClose: () -> Unit) {
     val today = LocalDate.now()
-    var amount by rememberSaveable { mutableStateOf(initial?.let { paiseInput(it.paise) } ?: "") }
+    var amount by rememberSaveable { mutableStateOf(initial?.let { paiseInput(it.paise) } ?: prefillPaise?.let(::paiseInput) ?: "") }
     var note by rememberSaveable { mutableStateOf(initial?.note ?: "") }
     var category by rememberSaveable { mutableStateOf(initial?.category ?: categories.keys.first()) }
     var epochDay by rememberSaveable { mutableLongStateOf((initial?.let { localDay(it.createdAt) } ?: today).toEpochDay()) }
