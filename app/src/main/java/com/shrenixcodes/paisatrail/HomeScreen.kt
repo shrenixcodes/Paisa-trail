@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -71,6 +72,8 @@ fun HomeScreen(expenses: List<Expense>?, onSave: (Expense) -> Unit, onDelete: (E
     var budget by remember { mutableLongStateOf(prefs.getLong("budget", 0L)) }
     var editingBudget by rememberSaveable { mutableStateOf(false) }
     var sheetId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var monthKey by rememberSaveable { mutableIntStateOf(YearMonth.now().key()) }
     val month = YearMonth.of(monthKey / 12, monthKey % 12 + 1)
     val snackbar = remember { SnackbarHostState() }
@@ -112,7 +115,11 @@ fun HomeScreen(expenses: List<Expense>?, onSave: (Expense) -> Unit, onDelete: (E
         if (expenses == null) return@Scaffold
         val today = LocalDate.now()
         val inMonth = expenses.filter { YearMonth.from(localDay(it.createdAt)) == month }
-        val days = inMonth.groupBy { localDay(it.createdAt) }
+        val shown = inMonth.filter {
+            (filter == null || it.category == filter) &&
+                (query.isBlank() || it.note.contains(query.trim(), ignoreCase = true) || it.category.contains(query.trim(), ignoreCase = true))
+        }
+        val days = shown.groupBy { localDay(it.createdAt) }
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(bottom = 96.dp),
@@ -125,6 +132,19 @@ fun HomeScreen(expenses: List<Expense>?, onSave: (Expense) -> Unit, onDelete: (E
                 inMonth.isEmpty() -> item(key = "empty-month") {
                     Text(
                         "Nothing recorded in ${month.format(monthFormat)}",
+                        Modifier.animateItem().fillMaxWidth().padding(32.dp),
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (inMonth.isNotEmpty()) {
+                item(key = "filters") {
+                    Filters(query, { query = it }, filter, { filter = it })
+                }
+                if (shown.isEmpty()) item(key = "no-match") {
+                    Text(
+                        "No matching expenses",
                         Modifier.animateItem().fillMaxWidth().padding(32.dp),
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -297,6 +317,27 @@ private fun BudgetDialog(current: Long, onSet: (Long) -> Unit) {
             else TextButton({ onSet(current) }) { Text("Cancel") }
         },
     )
+}
+
+@Composable
+private fun Filters(query: String, onQuery: (String) -> Unit, filter: String?, onFilter: (String?) -> Unit) {
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            query, { if (it.length <= 60) onQuery(it) },
+            placeholder = { Text("Search notes") },
+            leadingIcon = { Text("🔍") },
+            trailingIcon = if (query.isEmpty()) null else ({ TextButton({ onQuery("") }) { Text("Clear") } }),
+            singleLine = true,
+            shape = MaterialTheme.shapes.extraLarge,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(filter == null, { onFilter(null) }, { Text("All") })
+            categories.forEach { (name, icon) ->
+                FilterChip(filter == name, { onFilter(if (filter == name) null else name) }, { Text("$icon $name") })
+            }
+        }
+    }
 }
 
 @Composable
