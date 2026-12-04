@@ -85,12 +85,16 @@ fun HomeScreen(
     var budget by remember { mutableLongStateOf(prefs.getLong("budget", 0L)) }
     var editingBudget by rememberSaveable { mutableStateOf(false) }
     var sheetId by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Bumped on every opening so the sheet never reuses a previous opening's fields
+    // (e.g. a shared SMS arriving while an edit is open must not save over that edit as a copy).
+    var sheetSession by rememberSaveable { mutableIntStateOf(0) }
+    fun openSheet(id: Long) { sheetSession++; sheetId = id }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(request) {
         if (request == null) return@LaunchedEffect
         prefill = request.paise
-        sheetId = 0L
+        openSheet(0L)
         onRequestHandled()
     }
     var monthKey by rememberSaveable { mutableIntStateOf(YearMonth.now().key()) }
@@ -129,7 +133,7 @@ fun HomeScreen(
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
-        floatingActionButton = { AddButton { sheetId = 0L } },
+        floatingActionButton = { AddButton { openSheet(0L) } },
     ) { padding ->
         if (expenses == null) return@Scaffold
         val today = LocalDate.now()
@@ -186,7 +190,7 @@ fun HomeScreen(
                     }
                 }
                 items(list, key = { it.id }) { e ->
-                    Box(Modifier.animateItem()) { ExpenseRow(e, onEdit = { sheetId = e.id }) { delete(e) } }
+                    Box(Modifier.animateItem()) { ExpenseRow(e, onEdit = { openSheet(e.id) }) { delete(e) } }
                 }
             }
         }
@@ -200,11 +204,14 @@ fun HomeScreen(
 
     sheetId?.let { id ->
         val initial = expenses?.find { it.id == id }
-        if (id == 0L || initial != null) AddSheet(
-            initial,
-            prefillPaise = prefill,
-            onSave = { onSave(it); monthKey = YearMonth.from(localDay(it.createdAt)).key() },
-            onClose = { sheetId = null; prefill = null })
+        if (id == 0L || initial != null) key(sheetSession) {
+            AddSheet(
+                initial,
+                prefillPaise = prefill,
+                onSave = { onSave(it); monthKey = YearMonth.from(localDay(it.createdAt)).key() },
+                onClose = { sheetId = null; prefill = null },
+            )
+        }
     }
 }
 
