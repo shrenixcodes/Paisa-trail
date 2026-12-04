@@ -2,7 +2,13 @@ package com.shrenixcodes.paisatrail
 
 import android.content.Context
 import androidx.room.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+
+/** Outlives any screen, so a save or delete started just before the app closes still finishes. */
+val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 @Entity
 data class Expense(

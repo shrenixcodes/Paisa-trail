@@ -27,8 +27,8 @@ class MainActivity : ComponentActivity() {
                 val expenses by all.collectAsState(initial = null)
                 HomeScreen(
                     expenses,
-                    onSave = { lifecycleScope.launch { dao.save(it) } },
-                    onDelete = { lifecycleScope.launch { dao.delete(it) } },
+                    onSave = { appScope.launch { dao.save(it) } },
+                    onDelete = { appScope.launch { dao.delete(it) } },
                     request = request.value,
                     onRequestHandled = { request.value = null },
                 )
