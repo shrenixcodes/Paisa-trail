@@ -12,6 +12,9 @@ An offline-first Android expense tracker that aims to turn UPI payment alerts in
 - [x] Swipe to delete, with Undo
 - [x] Dark mode
 - [x] Local storage with Room
+- [x] Share a payment SMS to the app to prefill the amount
+- [x] "Add expense" launcher shortcut
+- [x] Month-on-month comparison and month-end forecast
 - [ ] UPI payment alert parsing (opt-in notification access)
 - [x] Daily spending chart
 - [x] Monthly budget
