@@ -8,6 +8,16 @@ class MoneyTest {
     @Test fun parsesRupees() {
         assertEquals(12050L, parsePaise(" 120.5 "))
         assertEquals(100L, parsePaise("1"))
-        listOf("", "0", "-5", "1.234", "abc", "1e5").forEach { assertNull(it, parsePaise(it)) }
+        assertEquals(120000_00L, parsePaise("1,20,000"))
+        assertEquals(1234567_50L, parsePaise("₹ 1,234,567.50"))
+        listOf("", "0", "-5", "1.234", "abc", "1e5", "12,5", "1,,000", "1234567890")
+            .forEach { assertNull(it, parsePaise(it)) }
+    }
+
+    @Test fun formatsIndianGrouping() {
+        assertEquals("₹0.05", formatPaise(5))
+        assertEquals("₹999.00", formatPaise(999_00))
+        assertEquals("₹1,000.00", formatPaise(1000_00))
+        assertEquals("₹1,23,45,678.90", formatPaise(12345678_90))
     }
 }

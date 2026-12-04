@@ -1,10 +1,20 @@
 package com.shrenixcodes.paisatrail
 
-/** Rupee text to paise. Null unless it is a positive amount with at most 2 decimals. */
+private val amountPattern = Regex("""(\d{1,9}|\d{1,3}(,\d{2,3})*,\d{3})(\.\d{1,2})?""")
+
+/** Rupee text ("1,250.5", "₹ 80") to paise. Null unless a positive amount with at most 2 decimals. */
 fun parsePaise(text: String): Long? {
-    val clean = text.trim()
-    if (!Regex("""\d{1,9}(\.\d{1,2})?""").matches(clean)) return null
-    return clean.toBigDecimal().movePointRight(2).toLong().takeIf { it > 0 }
+    val clean = text.trim().removePrefix("₹").trim()
+    if (!amountPattern.matches(clean)) return null
+    val plain = clean.replace(",", "")
+    if (plain.substringBefore('.').length > 9) return null
+    return plain.toBigDecimal().movePointRight(2).toLong().takeIf { it > 0 }
 }
 
-fun formatPaise(paise: Long): String = "₹%d.%02d".format(paise / 100, paise % 100)
+/** Indian grouping: 12345678 paise -> "₹1,23,456.78". Built by hand so digits stay ASCII in any locale. */
+fun formatPaise(paise: Long): String {
+    val rupees = (paise / 100).toString()
+    val grouped = if (rupees.length <= 3) rupees
+    else rupees.dropLast(3).reversed().chunked(2).joinToString(",").reversed() + "," + rupees.takeLast(3)
+    return "₹$grouped.${(paise % 100).toString().padStart(2, '0')}"
+}

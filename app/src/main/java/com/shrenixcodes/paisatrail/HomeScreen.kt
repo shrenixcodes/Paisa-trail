@@ -204,7 +204,8 @@ private fun AddSheet(onAdd: (Expense) -> Unit, onClose: () -> Unit) {
     val focus = remember { FocusRequester() }
 
     ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet) {
-        LaunchedEffect(Unit) { focus.requestFocus() }
+        // The sheet's window may not be attached yet on some devices; a missed focus is harmless.
+        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp).imePadding(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -216,7 +217,7 @@ private fun AddSheet(onAdd: (Expense) -> Unit, onClose: () -> Unit) {
                 textStyle = MaterialTheme.typography.headlineMedium,
                 isError = amount.isNotEmpty() && paise == null,
                 supportingText = if (amount.isNotEmpty() && paise == null) {
-                    { Text("Enter an amount above 0, up to 2 decimals") }
+                    { Text("Enter an amount above ₹0, like 250 or 1,250.50") }
                 } else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
@@ -228,7 +229,7 @@ private fun AddSheet(onAdd: (Expense) -> Unit, onClose: () -> Unit) {
                 }
             }
             OutlinedTextField(
-                note, { note = it },
+                note, { if (it.length <= 60) note = it },
                 label = { Text("Note (optional)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
