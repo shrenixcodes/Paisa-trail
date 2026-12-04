@@ -26,6 +26,10 @@ fun changeLabel(current: Long, previous: Long): String? {
     }
 }
 
+/** Straight-line month-end estimate from spending so far; null for the first 3 days, when it is mostly noise. */
+fun projectMonth(spent: Long, dayOfMonth: Int, daysInMonth: Int): Long? =
+    if (dayOfMonth < 4 || spent <= 0) null else spent * daysInMonth / dayOfMonth
+
 /** Indian grouping: 12345678 paise -> "₹1,23,456.78". Built by hand so digits stay ASCII in any locale. */
 fun formatPaise(paise: Long): String {
     val rupees = (paise / 100).toString()

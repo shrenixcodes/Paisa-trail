@@ -26,6 +26,12 @@ class MoneyTest {
         assertNull(changeLabel(100, 0))
     }
 
+    @Test fun projectsMonthEnd() {
+        assertEquals(3000L, projectMonth(1000, 10, 30))
+        assertNull(projectMonth(1000, 2, 30))
+        assertNull(projectMonth(0, 15, 30))
+    }
+
     @Test fun formatsIndianGrouping() {
         assertEquals("₹0.05", formatPaise(5))
         assertEquals("₹999.00", formatPaise(999_00))

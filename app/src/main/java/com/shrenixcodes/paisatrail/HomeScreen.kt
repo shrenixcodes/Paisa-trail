@@ -254,6 +254,16 @@ private fun Summary(month: YearMonth, list: List<Expense>, previous: Long, onMon
                 }
             }
             if (total > 0) DailyChart(month, list)
+            if (month == YearMonth.now()) {
+                projectMonth(total, LocalDate.now().dayOfMonth, month.lengthOfMonth())?.let { projected ->
+                    val overBudget = budget > 0 && projected > budget
+                    Text(
+                        "On pace for ${formatPaise(projected)} by month end" + if (overBudget) " — above budget" else "",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (overBudget) MaterialTheme.colorScheme.error else Color.Unspecified,
+                    )
+                }
+            }
             if (budget > 0) BudgetBar(total, budget)
             TextButton(onBudget, contentPadding = PaddingValues(0.dp)) {
                 Text(if (budget > 0) "Edit budget" else "Set a monthly budget")
