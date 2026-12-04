@@ -2,6 +2,7 @@
 
 package com.shrenixcodes.paisatrail
 
+import android.content.Intent
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -24,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -68,7 +70,25 @@ fun HomeScreen(expenses: List<Expense>?, onSave: (Expense) -> Unit, onDelete: (E
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Paisa Trail", fontWeight = FontWeight.SemiBold) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Paisa Trail", fontWeight = FontWeight.SemiBold) },
+                actions = {
+                    val context = LocalContext.current
+                    TextButton(
+                        onClick = {
+                            // ponytail: CSV goes as share text; a FileProvider is needed once histories near ~500 KB.
+                            val send = Intent(Intent.ACTION_SEND)
+                                .setType("text/csv")
+                                .putExtra(Intent.EXTRA_SUBJECT, "Paisa Trail expenses")
+                                .putExtra(Intent.EXTRA_TEXT, toCsv(expenses.orEmpty()))
+                            context.startActivity(Intent.createChooser(send, "Export expenses"))
+                        },
+                        enabled = !expenses.isNullOrEmpty(),
+                    ) { Text("Export") }
+                },
+            )
+        },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = { AddButton { sheetId = 0L } },
     ) { padding ->

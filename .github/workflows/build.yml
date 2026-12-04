@@ -13,6 +13,9 @@ jobs:
       - run: ./gradlew testDebugUnitTest lintDebug assembleDebug
       - uses: actions/upload-artifact@v4
         with: { name: paisa-trail-debug, path: app/build/outputs/apk/debug/app-debug.apk }
+      - name: Lint summary
+        if: always()
+        run: grep -oE '(id|severity|message|file|line)="[^"]*"' app/build/reports/lint-results-debug.xml | paste -sd' ' | sed 's/ id=/\nid=/g' || true
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: lint-report, path: app/build/reports/lint-results-debug.* }
