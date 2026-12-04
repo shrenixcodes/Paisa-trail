@@ -7,6 +7,7 @@ import android.content.Intent
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,6 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -197,6 +201,7 @@ private fun Summary(month: YearMonth, list: List<Expense>, onMonth: (YearMonth) 
                 Text("Spent", style = MaterialTheme.typography.labelLarge)
                 Total(total)
             }
+            if (total > 0) DailyChart(month, list)
             if (budget > 0) BudgetBar(total, budget)
             TextButton(onBudget, contentPadding = PaddingValues(0.dp)) {
                 Text(if (budget > 0) "Edit budget" else "Set a monthly budget")
@@ -230,6 +235,27 @@ private fun Total(paise: Long) =
 @Composable
 private fun CategoryBar(fraction: Float) =
     LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+
+@Composable
+private fun DailyChart(month: YearMonth, list: List<Expense>) {
+    val perDay = LongArray(month.lengthOfMonth())
+    list.forEach { perDay[localDay(it.createdAt).dayOfMonth - 1] += it.paise }
+    val peak = perDay.indices.maxBy { perDay[it] }
+    val max = perDay[peak].coerceAtLeast(1)
+    val grow = 1f
+    val bar = MaterialTheme.colorScheme.primary
+    val description = "Daily spending chart. Highest: ${formatPaise(perDay[peak])} on " +
+        month.atDay(peak + 1).format(DateTimeFormatter.ofPattern("d MMM"))
+    Canvas(Modifier.fillMaxWidth().height(64.dp).semantics { contentDescription = description }) {
+        val slot = size.width / perDay.size
+        val w = slot * 0.6f
+        perDay.forEachIndexed { i, paise ->
+            if (paise == 0L) return@forEachIndexed
+            val h = maxOf(size.height * paise / max, 3.dp.toPx()) * grow
+            drawRoundRect(bar, Offset(i * slot + (slot - w) / 2, size.height - h), Size(w, h), CornerRadius(w / 2))
+        }
+    }
+}
 
 @Composable
 private fun BudgetBar(spent: Long, budget: Long) {
