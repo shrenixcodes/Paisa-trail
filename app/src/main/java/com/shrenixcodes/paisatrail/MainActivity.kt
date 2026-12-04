@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handle(intent: Intent?) {
         when (intent?.action) {
-            Intent.ACTION_SEND -> request.value = AddRequest(intent.getStringExtra(Intent.EXTRA_TEXT)?.let(::findAmount))
+            Intent.ACTION_SEND -> request.value = AddRequest(intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.let(::findAmount))
             ACTION_ADD -> request.value = AddRequest(null)
         }
     }
