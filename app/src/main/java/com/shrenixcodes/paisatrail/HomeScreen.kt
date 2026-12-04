@@ -1,0 +1,247 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+
+package com.shrenixcodes.paisatrail
+
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
+import kotlinx.coroutines.launch
+
+private val categories = linkedMapOf(
+    "Food" to "🍜", "Travel" to "🚌", "Bills" to "🧾", "Shopping" to "🛍️", "Other" to "✨",
+)
+
+private val easeOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
+
+private fun localDay(millis: Long): LocalDate =
+    Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
+
+@Composable
+fun HomeScreen(expenses: List<Expense>?, onAdd: (Expense) -> Unit, onDelete: (Expense) -> Unit) {
+    var adding by rememberSaveable { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    fun delete(e: Expense) {
+        onDelete(e)
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(
+                "Deleted ${formatPaise(e.paise)}", actionLabel = "Undo", duration = SnackbarDuration.Long,
+            )
+            if (result == SnackbarResult.ActionPerformed) onAdd(e)
+        }
+    }
+
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("Paisa Trail", fontWeight = FontWeight.SemiBold) }) },
+        snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = { AddButton { adding = true } },
+    ) { padding ->
+        if (expenses == null) return@Scaffold
+        val today = LocalDate.now()
+        val days = expenses.groupBy { localDay(it.createdAt) }
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(bottom = 96.dp),
+        ) {
+            item(key = "summary") {
+                Summary(expenses.filter { YearMonth.from(localDay(it.createdAt)) == YearMonth.from(today) })
+            }
+            if (expenses.isEmpty()) item(key = "empty") { EmptyState() }
+            days.forEach { (day, list) ->
+                item(key = "day-$day") {
+                    Row(
+                        Modifier.animateItem().fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(dayLabel(day, today), style = MaterialTheme.typography.titleSmall)
+                        Text(formatPaise(list.sumOf { it.paise }), style = MaterialTheme.typography.titleSmall)
+                    }
+                }
+                items(list, key = { it.id }) { e ->
+                    Box(Modifier.animateItem()) { ExpenseRow(e) { delete(e) } }
+                }
+            }
+        }
+    }
+
+    if (adding) AddSheet(onAdd = onAdd, onClose = { adding = false })
+}
+
+@Composable
+private fun AddButton(onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, tween(160, easing = easeOut), label = "press")
+    ExtendedFloatingActionButton(
+        onClick = onClick,
+        interactionSource = source,
+        modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale },
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+    ) { Text("+  Add expense") }
+}
+
+@Composable
+private fun Summary(month: List<Expense>) {
+    val total = month.sumOf { it.paise }
+    Card(
+        Modifier.fillMaxWidth().padding(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        shape = MaterialTheme.shapes.extraLarge,
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column {
+                Text("Spent this month", style = MaterialTheme.typography.labelLarge)
+                Text(formatPaise(total), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+            }
+            month.groupBy { it.category }
+                .mapValues { (_, list) -> list.sumOf { it.paise } }
+                .entries.sortedByDescending { it.value }
+                .forEach { (name, paise) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("${categories[name].orEmpty()} $name")
+                            Text(formatPaise(paise))
+                        }
+                        LinearProgressIndicator(
+                            progress = { paise.toFloat() / total },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+        }
+    }
+}
+
+@Composable
+private fun EmptyState() {
+    Column(Modifier.fillMaxWidth().padding(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("🪙", style = MaterialTheme.typography.displayMedium)
+        Text("No expenses yet", style = MaterialTheme.typography.titleMedium)
+        Text("Tap “Add expense” to record your first one.", textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun ExpenseRow(e: Expense, onDelete: () -> Unit) {
+    val density = LocalDensity.current
+    // Deliberately not saveable: an undone expense must come back un-swiped.
+    val state = remember(e.id) {
+        SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, density, positionalThreshold = { it * 0.4f })
+    }
+    val delete by rememberUpdatedState(onDelete)
+    LaunchedEffect(state.currentValue) {
+        if (state.currentValue == SwipeToDismissBoxValue.EndToStart) delete()
+    }
+    SwipeToDismissBox(
+        state = state,
+        enableDismissFromStartToEnd = false,
+        modifier = Modifier.semantics {
+            customActions = listOf(CustomAccessibilityAction("Delete") { delete(); true })
+        },
+        backgroundContent = {
+            Box(
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(end = 24.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) { Text("Delete", color = MaterialTheme.colorScheme.onErrorContainer) }
+        },
+    ) {
+        ListItem(
+            leadingContent = {
+                Box(
+                    Modifier.size(44.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Text(categories[e.category].orEmpty()) }
+            },
+            headlineContent = { Text(e.note.ifEmpty { e.category }) },
+            supportingContent = if (e.note.isEmpty()) null else ({ Text(e.category) }),
+            trailingContent = { Text(formatPaise(e.paise), style = MaterialTheme.typography.titleMedium) },
+        )
+    }
+}
+
+@Composable
+private fun AddSheet(onAdd: (Expense) -> Unit, onClose: () -> Unit) {
+    var amount by rememberSaveable { mutableStateOf("") }
+    var note by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf(categories.keys.first()) }
+    var saved by remember { mutableStateOf(false) }
+    val paise = parsePaise(amount)
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val focus = remember { FocusRequester() }
+
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet) {
+        LaunchedEffect(Unit) { focus.requestFocus() }
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp).imePadding(),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            OutlinedTextField(
+                amount, { amount = it },
+                label = { Text("Amount") },
+                prefix = { Text("₹ ") },
+                textStyle = MaterialTheme.typography.headlineMedium,
+                isError = amount.isNotEmpty() && paise == null,
+                supportingText = if (amount.isNotEmpty() && paise == null) {
+                    { Text("Enter an amount above 0, up to 2 decimals") }
+                } else null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                categories.forEach { (name, icon) ->
+                    FilterChip(name == category, { category = name }, { Text("$icon $name") })
+                }
+            }
+            OutlinedTextField(
+                note, { note = it },
+                label = { Text("Note (optional)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Button(
+                onClick = {
+                    saved = true
+                    onAdd(Expense(paise = paise!!, category = category, note = note.trim()))
+                    scope.launch { sheet.hide() }.invokeOnCompletion { onClose() }
+                },
+                enabled = paise != null && !saved,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+            ) { Text("Save expense") }
+        }
+    }
+}
