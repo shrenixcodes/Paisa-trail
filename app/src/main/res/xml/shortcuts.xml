@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="add"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_add">
+        <intent
+            android:action="com.shrenixcodes.paisatrail.ADD"
+            android:targetPackage="com.shrenixcodes.paisatrail"
+            android:targetClass="com.shrenixcodes.paisatrail.MainActivity" />
+    </shortcut>
+</shortcuts>
