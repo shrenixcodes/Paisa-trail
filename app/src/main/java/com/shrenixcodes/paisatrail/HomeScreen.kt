@@ -36,7 +36,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -417,8 +419,12 @@ private fun ExpenseRow(e: Expense, onEdit: () -> Unit, onDelete: () -> Unit) {
         SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, density, positionalThreshold = { it * 0.4f })
     }
     val delete by rememberUpdatedState(onDelete)
+    val haptic = LocalHapticFeedback.current
     LaunchedEffect(state.currentValue) {
-        if (state.currentValue == SwipeToDismissBoxValue.EndToStart) delete()
+        if (state.currentValue == SwipeToDismissBoxValue.EndToStart) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            delete()
+        }
     }
     SwipeToDismissBox(
         state = state,
