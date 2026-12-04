@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -40,11 +41,16 @@ import java.time.ZoneOffset
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 
 private val categories = linkedMapOf(
     "Food" to "🍜", "Travel" to "🚌", "Bills" to "🧾", "Shopping" to "🛍️", "Other" to "✨",
 )
+
+private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy")
+
+private fun YearMonth.key() = year * 12 + monthValue - 1
 
 private val easeOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
 
@@ -55,6 +61,8 @@ private fun localDay(millis: Long): LocalDate =
 fun HomeScreen(expenses: List<Expense>?, onSave: (Expense) -> Unit, onDelete: (Expense) -> Unit) {
     // null = closed, 0 = new expense, otherwise the id being edited
     var sheetId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var monthKey by rememberSaveable { mutableIntStateOf(YearMonth.now().key()) }
+    val month = YearMonth.of(monthKey / 12, monthKey % 12 + 1)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -94,15 +102,26 @@ fun HomeScreen(expenses: List<Expense>?, onSave: (Expense) -> Unit, onDelete: (E
     ) { padding ->
         if (expenses == null) return@Scaffold
         val today = LocalDate.now()
-        val days = expenses.groupBy { localDay(it.createdAt) }
+        val inMonth = expenses.filter { YearMonth.from(localDay(it.createdAt)) == month }
+        val days = inMonth.groupBy { localDay(it.createdAt) }
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(bottom = 96.dp),
         ) {
             item(key = "summary") {
-                Summary(expenses.filter { YearMonth.from(localDay(it.createdAt)) == YearMonth.from(today) })
+                Summary(month, inMonth, onMonth = { monthKey = it.key() })
             }
-            if (expenses.isEmpty()) item(key = "empty") { EmptyState() }
+            when {
+                expenses.isEmpty() -> item(key = "empty") { EmptyState() }
+                inMonth.isEmpty() -> item(key = "empty-month") {
+                    Text(
+                        "Nothing recorded in ${month.format(monthFormat)}",
+                        Modifier.animateItem().fillMaxWidth().padding(32.dp),
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             days.forEach { (day, list) ->
                 item(key = "day-$day") {
                     Row(
@@ -122,7 +141,10 @@ fun HomeScreen(expenses: List<Expense>?, onSave: (Expense) -> Unit, onDelete: (E
 
     sheetId?.let { id ->
         val initial = expenses?.find { it.id == id }
-        if (id == 0L || initial != null) AddSheet(initial, onSave = onSave, onClose = { sheetId = null })
+        if (id == 0L || initial != null) AddSheet(
+            initial,
+            onSave = { onSave(it); monthKey = YearMonth.from(localDay(it.createdAt)).key() },
+            onClose = { sheetId = null })
     }
 }
 
@@ -141,36 +163,58 @@ private fun AddButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun Summary(month: List<Expense>) {
-    val total = month.sumOf { it.paise }
+private fun Summary(month: YearMonth, list: List<Expense>, onMonth: (YearMonth) -> Unit) {
+    val total = list.sumOf { it.paise }
     Card(
         Modifier.fillMaxWidth().padding(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         shape = MaterialTheme.shapes.extraLarge,
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column {
-                Text("Spent this month", style = MaterialTheme.typography.labelLarge)
-                Text(formatPaise(total), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton({ onMonth(month.minusMonths(1)) }, Modifier.semantics { contentDescription = "Previous month" }) {
+                    Text("‹", style = MaterialTheme.typography.titleLarge)
+                }
+                MonthLabel(month, Modifier.weight(1f))
+                TextButton(
+                    { onMonth(month.plusMonths(1)) },
+                    Modifier.semantics { contentDescription = "Next month" },
+                    enabled = month < YearMonth.now(),
+                ) { Text("›", style = MaterialTheme.typography.titleLarge) }
             }
-            month.groupBy { it.category }
-                .mapValues { (_, list) -> list.sumOf { it.paise } }
+            Column {
+                Text("Spent", style = MaterialTheme.typography.labelLarge)
+                Total(total)
+            }
+            list.groupBy { it.category }
+                .mapValues { (_, items) -> items.sumOf { it.paise } }
                 .entries.sortedByDescending { it.value }
                 .forEach { (name, paise) ->
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${categories[name].orEmpty()} $name")
-                            Text(formatPaise(paise))
+                    key(name) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("${categories[name].orEmpty()} $name")
+                                Text(formatPaise(paise))
+                            }
+                            CategoryBar(paise.toFloat() / total)
                         }
-                        LinearProgressIndicator(
-                            progress = { paise.toFloat() / total },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
                     }
                 }
         }
     }
 }
+
+@Composable
+private fun MonthLabel(month: YearMonth, modifier: Modifier) =
+    Text(month.format(monthFormat), modifier, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+
+@Composable
+private fun Total(paise: Long) =
+    Text(formatPaise(paise), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+
+@Composable
+private fun CategoryBar(fraction: Float) =
+    LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
 
 @Composable
 private fun EmptyState() {
