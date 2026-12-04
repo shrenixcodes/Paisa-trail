@@ -4,6 +4,7 @@ package com.shrenixcodes.paisatrail
 
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
@@ -120,12 +121,17 @@ fun HomeScreen(
                 actions = {
                     TextButton(
                         onClick = {
-                            // ponytail: CSV goes as share text; a FileProvider is needed once histories near ~500 KB.
+                            // ponytail: CSV goes as share text, which Android caps near 1 MB (~10k expenses).
+                            // Past that, switch to a file via FileProvider.
+                            val csv = toCsv(expenses.orEmpty())
                             val send = Intent(Intent.ACTION_SEND)
                                 .setType("text/csv")
                                 .putExtra(Intent.EXTRA_SUBJECT, "Paisa Trail expenses")
-                                .putExtra(Intent.EXTRA_TEXT, toCsv(expenses.orEmpty()))
-                            context.startActivity(Intent.createChooser(send, "Export expenses"))
+                                .putExtra(Intent.EXTRA_TEXT, csv)
+                            val error = if (csv.length > 400_000) "Too many expenses to export at once"
+                            else runCatching { context.startActivity(Intent.createChooser(send, "Export expenses")) }
+                                .exceptionOrNull()?.let { "Couldn't open sharing" }
+                            error?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
                         },
                         enabled = !expenses.isNullOrEmpty(),
                     ) { Text("Export") }
