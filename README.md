@@ -13,7 +13,10 @@ An offline-first Android expense tracker that aims to turn UPI payment alerts in
 - [x] Dark mode
 - [x] Local storage with Room
 - [ ] UPI payment alert parsing (opt-in notification access)
-- [ ] Spending charts
+- [x] Daily spending chart
+- [x] Monthly budget
+- [x] Browse past months
+- [x] Search and category filter
 - [x] CSV export (share sheet)
 
 ## Stack
