@@ -10,6 +10,9 @@ class ShareTest {
         assertEquals(1200_50L, findAmount("INR 1,200.50 spent on your card"))
         assertEquals(99_00L, findAmount("Paid ₹99 to Chai Point"))
         assertEquals(40_00L, findAmount("rs 0 fee. Rs 40 paid"))
+        assertEquals(250_00L, findAmount("Avl Bal Rs 10,000.00. Rs 250 debited via UPI"))
+        assertEquals(500_00L, findAmount("Available balance is INR 9,500. Spent INR 500"))
+        assertNull(findAmount("Avl Bal: Rs 12,345.00"))
         assertNull(findAmount("Your OTP is 123456"))
         assertNull(findAmount("Tours 50 left"))
     }
