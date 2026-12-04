@@ -208,7 +208,13 @@ fun HomeScreen(
             AddSheet(
                 initial,
                 prefillPaise = prefill,
-                onSave = { onSave(it); monthKey = YearMonth.from(localDay(it.createdAt)).key() },
+                onSave = {
+                    onSave(it)
+                    // Show the saved expense: open its month and drop filters that could hide it.
+                    monthKey = YearMonth.from(localDay(it.createdAt)).key()
+                    query = ""
+                    filter = null
+                },
                 onClose = { sheetId = null; prefill = null },
             )
         }
