@@ -2,6 +2,8 @@ package com.shrenixcodes.paisatrail
 
 import android.content.Context
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,6 +19,8 @@ data class Expense(
     val category: String,
     val note: String,
     val createdAt: Long = System.currentTimeMillis(),
+    // Default must match MIGRATION_1_2, or Room rejects the upgraded table.
+    @ColumnInfo(defaultValue = "0") val isIncome: Boolean = false,
 )
 
 @Dao
@@ -28,7 +32,7 @@ interface ExpenseDao {
     @Delete suspend fun delete(expense: Expense)
 }
 
-@Database(entities = [Expense::class], version = 1, exportSchema = false)
+@Database(entities = [Expense::class], version = 2, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun expenses(): ExpenseDao
 
@@ -36,7 +40,15 @@ abstract class AppDb : RoomDatabase() {
         @Volatile private var instance: AppDb? = null
         fun get(context: Context): AppDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDb::class.java, "paisa.db")
+                .addMigrations(MIGRATION_1_2)
                 .build().also { instance = it }
         }
+    }
+}
+
+/** v2 adds income. Existing rows become expenses; nothing is dropped. */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE Expense ADD COLUMN isIncome INTEGER NOT NULL DEFAULT 0")
     }
 }
