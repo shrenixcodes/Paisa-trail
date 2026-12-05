@@ -6,10 +6,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          m() { curl -s "$1" | grep -oE '<(latest|release)>[^<]+' | tail -1; echo "  <- $1"; }
-          m https://dl.google.com/android/maven2/com/android/tools/build/gradle/maven-metadata.xml
-          curl -s https://dl.google.com/android/maven2/com/android/tools/build/gradle/maven-metadata.xml | grep -oE '<version>[0-9.]+</version>' | tail -8
-          curl -s https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-gradle-plugin/maven-metadata.xml | grep -oE '<version>[0-9.]+</version>' | tail -6
-          curl -s https://repo1.maven.org/maven2/com/google/devtools/ksp/symbol-processing-gradle-plugin/maven-metadata.xml | grep -oE '<version>[^<]+</version>' | tail -8
-          curl -s https://services.gradle.org/versions/current | grep -oE '"version" *: *"[^"]+"'
-          for a in androidx/glance/glance-appwidget androidx/biometric/biometric androidx/compose/ui/ui-test-junit4 androidx/test/ext/junit androidx/test/runner androidx/fragment/fragment-ktx; do echo "$a: $(curl -s https://dl.google.com/android/maven2/$a/maven-metadata.xml | grep -oE '<version>[^<]+</version>' | grep -v -E 'alpha|beta|rc' | tail -1)"; done
+          V=$(curl -s https://dl.google.com/android/maven2/androidx/compose/compose-bom/2026.12.00/compose-bom-2026.12.00.pom | grep -A1 '<artifactId>material3</artifactId>' | grep -oP '<version>\K[^<]+')
+          echo "material3 $V"
+          curl -sL -o m3.jar https://dl.google.com/android/maven2/androidx/compose/material3/material3-android/$V/material3-android-$V-sources.jar
+          mkdir s && cd s && unzip -q ../m3.jar
+          F=$(find . -name SwipeToDismissBox.kt | head -1); echo "== $F"
+          grep -nE "fun SwipeToDismissBox|fun rememberSwipeToDismissBoxState|constructor|class SwipeToDismissBoxState|onDismiss|positionalThreshold|@Deprecated|enableDismiss|gesturesEnabled" $F | head -40
+          F=$(find . -name ModalBottomSheet.kt | head -1); echo "== $F"
+          grep -nE "fun ModalBottomSheet\(|onDismissRequest|sheetState:|@Deprecated|sheetGesturesEnabled|properties" $F | head -30
+          grep -rnE "fun rememberBottomSheetState|fun rememberModalBottomSheetState" . | head
+          F=$(grep -rlE "fun rememberBottomSheetState" . | head -1); grep -nE "fun rememberBottomSheetState" -A12 $F | head -30
+          grep -rnE "class SheetState|    constructor|fun hide|fun show|fun expand|val currentValue|val targetValue" $(grep -rl "class SheetState" .) | head -20
