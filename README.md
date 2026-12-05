@@ -1,37 +1,74 @@
 # Paisa Trail
 
-An offline-first Android expense tracker that aims to turn UPI payment alerts into categorised spending insights.
+[![Build](https://github.com/shrenixcodes/Paisa-trail/actions/workflows/build.yml/badge.svg)](https://github.com/shrenixcodes/Paisa-trail/actions/workflows/build.yml)
 
-> **Status:** early development. Checked items are in the code.
+An offline-first Android expense tracker built for UPI. Log spending and income in seconds, see where the month is going, and turn payment SMS and notifications into entries with a tap. Your data never leaves your phone.
+
+<p>
+  <img src="docs/screenshots/home.png" width="260" alt="Month summary with budget, forecast and category breakdown">
+  <img src="docs/screenshots/list.png" width="260" alt="Expenses grouped by day">
+  <img src="docs/screenshots/add.png" width="260" alt="Adding an expense">
+</p>
+
+## Download
+
+Get the latest APK from [Releases](https://github.com/shrenixcodes/Paisa-trail/releases) and install it (Android 8.0+).
+Every build is signed with the same key, so new versions install over old ones and keep your data.
 
 ## Features
 
-- [x] Manual expense entry
-- [x] Income tracking, with received and net per month
-- [x] Categories and monthly summaries
-- [x] Edit entries and pick past dates
-- [x] Swipe to delete, with Undo
-- [x] Dark mode
-- [x] Local storage with Room
-- [x] Share a payment SMS to the app to prefill the amount (credits open as income)
-- [x] "Add expense" launcher shortcut
-- [x] Month-on-month comparison and month-end forecast
-- [ ] UPI payment alert parsing (opt-in notification access)
-- [x] Daily spending chart
-- [x] Monthly budget
-- [x] Browse past months
-- [x] Search and category filter
-- [x] CSV export (share sheet)
+- **Fast entry**: amount, category, note and date in one sheet; keyboard Next/Done flow; edit or delete any entry, with Undo
+- **Income too**: salary, refunds and gifts, with received and net per month
+- **Month at a glance**: total spent, daily chart, category breakdown, change vs last month and a month-end forecast
+- **Monthly budget**: amount left, and a warning when you're on pace to go over
+- **From UPI to entry**
+  - Share a bank SMS to Paisa Trail and the amount is filled in (credits open as income)
+  - Optional payment capture: reads payment notifications from UPI and bank apps and offers each one as a tap-to-add notification
+- **Repeating entries**: rent, subscriptions or salary added every month automatically
+- **Your own categories**, with emoji
+- **Search and filter** by note, category or income
+- **Home-screen widget** with this month's spending and a quick Add button
+- **App lock** with fingerprint or screen-lock PIN; hides content in Recents
+- **Backup**: export to CSV and import it back (duplicates skipped)
+- **Dark mode**, launcher shortcut, haptics and restrained motion
 
-## Stack
+## Privacy
 
-Kotlin, Jetpack Compose, Material 3, Room
+- No internet permission: nothing is uploaded, ever.
+- Cloud backup and device-to-device transfer are switched off for the database; use **Export CSV** to move data.
+- Payment capture is off until you grant notification access, and it saves nothing on its own.
 
-## Privacy goal
+## How it's built
 
-Payment data stays on your device: no network permission, and backups and device transfers are switched off.
+Kotlin, Jetpack Compose (Material 3), Room, Glance and BiometricPrompt. One activity, no DI framework, no network layer.
+
+| File | What it does |
+| --- | --- |
+| `HomeScreen.kt` | The whole UI: summary card, list, add/edit sheet, dialogs |
+| `Data.kt` | Room database, DAO and migrations (v1 → v2 adds income, v2 → v3 adds repeats) |
+| `Money.kt` | Rupee parsing and Indian-grouped formatting (₹1,23,456.78), forecast |
+| `Share.kt` | Finds the amount in SMS text, tells credits from debits, skips OTPs and promos |
+| `Csv.kt` | Formula-safe CSV export and an RFC 4180 importer |
+| `Recurring.kt` | Monthly repeat rules and catch-up when the app opens |
+| `PaymentListener.kt` | Opt-in notification listener for payment capture |
+| `SpendWidget.kt` | Glance home-screen widget |
+
+## Tests
+
+- **Unit tests** (JVM): amount parsing and formatting, SMS parsing, CSV round trips, repeat scheduling.
+- **Emulator tests** (on every push, in GitHub Actions): the database upgrade from the first version keeps existing data; add → edit → delete → Undo; shared SMS open prefilled as expense or income. The screenshots above are captured by the same run.
 
 ## Build
 
-Open in Android Studio, or run `./gradlew assembleDebug` (JDK 17+, Android SDK 35).
-GitHub Actions also builds a debug APK on each push.
+```sh
+./gradlew assembleDebug        # APK in app/build/outputs/apk/debug
+./gradlew testDebugUnitTest    # unit tests
+```
+
+Needs JDK 17+ and Android SDK 37.
+
+## Roadmap
+
+- Charts across months
+- Splitting a payment across categories
+- Play Store release with its own signing key
