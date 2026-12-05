@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -46,6 +47,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -214,6 +216,8 @@ fun HomeScreen(
             AddSheet(
                 initial,
                 prefillPaise = prefill,
+                // Close first, then delete: deleting removes the expense this sheet is showing.
+                onDelete = { initial?.let(::delete) },
                 onSave = {
                     onSave(it)
                     // Show the saved expense: open its month and drop filters that could hide it.
@@ -484,7 +488,13 @@ private fun ExpenseRow(e: Expense, onEdit: () -> Unit, onDelete: () -> Unit) {
 }
 
 @Composable
-private fun AddSheet(initial: Expense?, prefillPaise: Long?, onSave: (Expense) -> Unit, onClose: () -> Unit) {
+private fun AddSheet(
+    initial: Expense?,
+    prefillPaise: Long?,
+    onSave: (Expense) -> Unit,
+    onDelete: () -> Unit,
+    onClose: () -> Unit,
+) {
     val today = LocalDate.now()
     var amount by rememberSaveable { mutableStateOf(initial?.let { paiseInput(it.paise) } ?: prefillPaise?.let(::paiseInput) ?: "") }
     var note by rememberSaveable { mutableStateOf(initial?.note ?: "") }
@@ -497,6 +507,20 @@ private fun AddSheet(initial: Expense?, prefillPaise: Long?, onSave: (Expense) -
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
+
+    fun close(then: () -> Unit = {}) {
+        scope.launch { sheet.hide() }.invokeOnCompletion { onClose(); then() }
+    }
+
+    fun save() {
+        if (paise == null || saved) return
+        saved = true
+        // Keep the original time when the day is unchanged so the entry keeps its place in the list.
+        val createdAt = if (initial != null && localDay(initial.createdAt) == day) initial.createdAt
+        else day.atTime(LocalTime.now()).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        onSave(Expense(initial?.id ?: 0, paise, category, note.trim(), createdAt))
+        close()
+    }
 
     ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet) {
         // The sheet's window may not be attached yet on some devices; a missed focus is harmless.
@@ -515,7 +539,7 @@ private fun AddSheet(initial: Expense?, prefillPaise: Long?, onSave: (Expense) -
                 supportingText = if (amount.isNotEmpty() && paise == null) {
                     { Text("Enter an amount above ₹0, like 250 or 1,250.50") }
                 } else null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
@@ -527,22 +551,25 @@ private fun AddSheet(initial: Expense?, prefillPaise: Long?, onSave: (Expense) -
             OutlinedTextField(
                 note, { note = it.take(60) },
                 label = { Text("Note (optional)") },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { save() }),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             AssistChip(onClick = { picking = true }, label = { Text("📅  ${dayLabel(day, today)}") })
             Button(
-                onClick = {
-                    saved = true
-                    // Keep the original time when the day is unchanged so the entry keeps its place in the list.
-                    val createdAt = if (initial != null && localDay(initial.createdAt) == day) initial.createdAt
-                    else day.atTime(LocalTime.now()).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                    onSave(Expense(initial?.id ?: 0, paise!!, category, note.trim(), createdAt))
-                    scope.launch { sheet.hide() }.invokeOnCompletion { onClose() }
-                },
+                onClick = ::save,
                 enabled = paise != null && !saved,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
             ) { Text(if (initial == null) "Save expense" else "Save changes") }
+            if (initial != null) {
+                TextButton(
+                    onClick = { saved = true; close(then = onDelete) },
+                    enabled = !saved,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text("Delete expense") }
+            }
         }
     }
 
