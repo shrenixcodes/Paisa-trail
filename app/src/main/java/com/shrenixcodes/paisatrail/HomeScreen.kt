@@ -67,15 +67,14 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 
-private val categories = linkedMapOf(
-    "Food" to "🍜", "Travel" to "🚌", "Bills" to "🧾", "Shopping" to "🛍️", "Other" to "✨",
-)
+/** Expense categories: built-in ones, then the user's own. Reading it in a composable recomposes on changes. */
+private val categories: Map<String, String> get() = builtInCategories + customCategories
 
 private val incomeCategories = linkedMapOf(
     "Salary" to "💼", "Refund" to "↩️", "Gift" to "🎁", "Income" to "💰",
 )
 
-private fun iconFor(category: String) = categories[category] ?: incomeCategories[category].orEmpty()
+private fun iconFor(category: String) = categories[category] ?: incomeCategories[category] ?: "🏷️"
 
 /** Filter value meaning "all income", kept apart from real category names. */
 private const val INCOME_FILTER = "\u0000income"
@@ -188,6 +187,7 @@ fun HomeScreen(
                                 onClick = { menu = false; importer.launch(csvTypes) },
                             )
                             HorizontalDivider()
+                            DropdownMenuItem(text = { Text("Categories") }, onClick = { menu = false; dialog = "categories" })
                             DropdownMenuItem(text = { Text("Repeating entries") }, onClick = { menu = false; dialog = "recurring" })
                         }
                     }
@@ -263,6 +263,8 @@ fun HomeScreen(
 
     when (dialog) {
         "recurring" -> RecurringDialog(recurring, onStopRecurring) { dialog = null }
+        "categories" -> CategoriesDialog(onAdd = { dialog = "new-category" }) { dialog = null }
+        "new-category" -> NewCategoryDialog { dialog = "categories" }
     }
 
     if (editingBudget) BudgetDialog(budget) {
@@ -508,6 +510,64 @@ private fun Filters(query: String, onQuery: (String) -> Unit, filter: String?, o
 }
 
 @Composable
+private fun NewCategoryDialog(onDone: (String?) -> Unit) {
+    val context = LocalContext.current
+    var name by rememberSaveable { mutableStateOf("") }
+    var icon by rememberSaveable { mutableStateOf("🏷️") }
+    val error = categoryNameError(name, categories.keys + incomeCategories.keys)
+    AlertDialog(
+        onDismissRequest = { onDone(null) },
+        title = { Text("New category") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(icon, { icon = it.take(8) }, label = { Text("Emoji") }, singleLine = true, modifier = Modifier.width(120.dp))
+                OutlinedTextField(
+                    name, { name = it.take(20) },
+                    label = { Text("Name") },
+                    isError = name.isNotEmpty() && error != null,
+                    supportingText = if (name.isNotEmpty() && error != null) ({ Text(error) }) else null,
+                    singleLine = true,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                {
+                    val clean = name.trim()
+                    addCategory(context, clean, icon.trim().ifEmpty { "🏷️" })
+                    onDone(clean)
+                },
+                enabled = error == null,
+            ) { Text("Add") }
+        },
+        dismissButton = { TextButton({ onDone(null) }) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun CategoriesDialog(onAdd: () -> Unit, onClose: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Your categories") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (customCategories.isEmpty()) Text("Add your own, like 🏋️ Gym or 📚 Books. Built-in ones stay.")
+                customCategories.forEach { (name, icon) ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("$icon $name", Modifier.weight(1f))
+                        // Entries already using it keep the name; only the chip goes away.
+                        TextButton({ removeCategory(context, name) }) { Text("Remove") }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClose) { Text("Done") } },
+        dismissButton = { TextButton(onAdd) { Text("Add") } },
+    )
+}
+
+@Composable
 private fun RecurringDialog(rules: List<Recurring>, onStop: (Recurring) -> Unit, onClose: () -> Unit) {
     AlertDialog(
         onDismissRequest = onClose,
@@ -611,6 +671,7 @@ private fun AddSheet(
     onClose: () -> Unit,
 ) {
     var repeat by rememberSaveable { mutableStateOf(false) }
+    var addingCategory by rememberSaveable { mutableStateOf(false) }
     val today = LocalDate.now()
     val startAmount = initial?.let { paiseInput(it.paise) } ?: prefillPaise?.let(::paiseInput) ?: ""
     // TextFieldValue so a prefilled amount starts with the cursor after it, not before it.
@@ -710,6 +771,7 @@ private fun AddSheet(
                 (if (income) incomeCategories else categories).forEach { (name, icon) ->
                     FilterChip(name == category, { category = name }, { Text("$icon $name") })
                 }
+                if (!income) AssistChip(onClick = { addingCategory = true }, label = { Text("+ New") })
             }
             OutlinedTextField(
                 note, { note = it.take(60) },
@@ -744,6 +806,8 @@ private fun AddSheet(
             }
         }
     }
+
+    if (addingCategory) NewCategoryDialog { added -> addingCategory = false; if (added != null) category = added }
 
     if (askDiscard) {
         AlertDialog(

@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
         // Only on a fresh start: after rotation the sheet's own state is restored instead.
         if (savedInstanceState == null) handle(intent)
         val db = AppDb.get(this)
+        loadCategories(this)
         // Refresh the date whenever the app is visible and again at each midnight while it stays open.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
