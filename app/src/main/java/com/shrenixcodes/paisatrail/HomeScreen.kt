@@ -567,6 +567,7 @@ private fun AddSheet(
     )
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
+    val noteFocus = remember { FocusRequester() }
 
     fun close(then: () -> Unit = {}) {
         scope.launch { sheet.hide() }.invokeOnCompletion { onClose(); then() }
@@ -614,6 +615,8 @@ private fun AddSheet(
                     { Text("Enter an amount above ₹0, like 250 or 1,250.50") }
                 } else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                // Default Next stops on the chips between the two fields; go straight to the note.
+                keyboardActions = KeyboardActions(onNext = { noteFocus.requestFocus() }),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
@@ -628,7 +631,7 @@ private fun AddSheet(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { save() }),
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusRequester(noteFocus),
             )
             AssistChip(onClick = { picking = true }, label = { Text("📅  ${dayLabel(day, today)}") })
             Button(
