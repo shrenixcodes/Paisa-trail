@@ -47,7 +47,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -529,7 +531,12 @@ private fun AddSheet(
     onClose: () -> Unit,
 ) {
     val today = LocalDate.now()
-    var amount by rememberSaveable { mutableStateOf(initial?.let { paiseInput(it.paise) } ?: prefillPaise?.let(::paiseInput) ?: "") }
+    val startAmount = initial?.let { paiseInput(it.paise) } ?: prefillPaise?.let(::paiseInput) ?: ""
+    // TextFieldValue so a prefilled amount starts with the cursor after it, not before it.
+    var amountField by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(startAmount, TextRange(startAmount.length)))
+    }
+    val amount = amountField.text
     var note by rememberSaveable { mutableStateOf(initial?.note ?: "") }
     val startIncome = initial?.isIncome ?: prefillIncome
     var income by rememberSaveable { mutableStateOf(startIncome) }
@@ -542,7 +549,7 @@ private fun AddSheet(
     val day = LocalDate.ofEpochDay(epochDay)
     // Values the sheet opened with; anything else counts as unsaved input.
     val dirty = !saved && (
-        amount != (initial?.let { paiseInput(it.paise) } ?: prefillPaise?.let(::paiseInput) ?: "") ||
+        amount != startAmount ||
             note != (initial?.note ?: "") ||
             income != startIncome ||
             category != startCategory ||
@@ -598,7 +605,7 @@ private fun AddSheet(
                 }
             }
             OutlinedTextField(
-                amount, { amount = it },
+                amountField, { amountField = it },
                 label = { Text("Amount") },
                 prefix = { Text("₹ ") },
                 textStyle = MaterialTheme.typography.headlineMedium,
