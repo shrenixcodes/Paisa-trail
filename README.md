@@ -19,7 +19,7 @@ Every build is signed with the same key, so new versions install over old ones a
 
 - **Fast entry**: amount, category, note and date in one sheet; keyboard Next/Done flow; edit or delete any entry, with Undo
 - **Income too**: salary, refunds and gifts, with received and net per month
-- **Month at a glance**: total spent, daily chart, category breakdown, change vs last month and a month-end forecast
+- **Month at a glance**: total spent, daily chart, category breakdown, change vs last month, a month-end forecast and a 6-month trend you can tap through
 - **Monthly budget**: amount left, and a warning when you're on pace to go over
 - **From UPI to entry**
   - Share a bank SMS to Paisa Trail and the amount is filled in (credits open as income)
@@ -56,7 +56,7 @@ Kotlin, Jetpack Compose (Material 3), Room, Glance and BiometricPrompt. One acti
 ## Tests
 
 - **Unit tests** (JVM): amount parsing and formatting, SMS parsing, CSV round trips, repeat scheduling.
-- **Emulator tests** (on every push, in GitHub Actions): the database upgrade from the first version keeps existing data; add → edit → delete → Undo; shared SMS open prefilled as expense or income. The screenshots above are captured by the same run.
+- **Emulator tests** (on every push, in GitHub Actions): the database upgrade from the first version keeps existing data; add → edit → delete → Undo; shared SMS open prefilled as expense or income; custom categories and monthly repeats; repeat catch-up and the widget total against a real Room database. The screenshots above are captured by the same run.
 
 ## Build
 
@@ -69,6 +69,5 @@ Needs JDK 17+ and Android SDK 37.
 
 ## Roadmap
 
-- Charts across months
 - Splitting a payment across categories
 - Play Store release with its own signing key
