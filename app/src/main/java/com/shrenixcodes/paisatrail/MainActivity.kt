@@ -26,27 +26,33 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // Only on a fresh start: after rotation the sheet's own state is restored instead.
         if (savedInstanceState == null) handle(intent)
+        val db = AppDb.get(this)
         // Refresh the date whenever the app is visible and again at each midnight while it stays open.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
                     today.value = LocalDate.now()
+                    appScope.launch { db.addDueRecurring(LocalDate.now()) }
                     val now = LocalDateTime.now()
                     delay(Duration.between(now, now.toLocalDate().plusDays(1).atStartOfDay()).toMillis() + 1_000)
                 }
             }
         }
-        val dao = AppDb.get(this).expenses()
+        val dao = db.expenses()
         val all = dao.all()
         setContent {
             PaisaTheme {
                 // null while loading, so the empty state never flashes on launch
                 val expenses by all.collectAsState(initial = null)
+                val rules by db.recurring().all().collectAsState(initial = emptyList())
                 HomeScreen(
                     expenses,
                     onSave = { appScope.launch { dao.save(it) } },
                     onDelete = { appScope.launch { dao.delete(it) } },
                     onImport = { appScope.launch { dao.insertAll(it) } },
+                    recurring = rules,
+                    onAddRecurring = { appScope.launch { db.recurring().add(it) } },
+                    onStopRecurring = { appScope.launch { db.recurring().delete(it) } },
                     today = today.value,
                     request = request.value,
                     onRequestHandled = { request.value = null },

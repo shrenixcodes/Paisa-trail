@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -45,6 +46,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -82,8 +84,6 @@ private val csvTypes = arrayOf("text/csv", "text/comma-separated-values", "text/
 
 private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy")
 
-private fun YearMonth.key() = year * 12 + monthValue - 1
-
 private val easeOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
 
 private fun localDay(millis: Long): LocalDate =
@@ -99,6 +99,9 @@ fun HomeScreen(
     request: AddRequest? = null,
     onRequestHandled: () -> Unit = {},
     onRequestDone: () -> Unit = {},
+    recurring: List<Recurring> = emptyList(),
+    onAddRecurring: (Recurring) -> Unit = {},
+    onStopRecurring: (Recurring) -> Unit = {},
 ) {
     // True while the open sheet came from a share or shortcut, so closing it can hand back to that app.
     var fromRequest by rememberSaveable { mutableStateOf(false) }
@@ -109,6 +112,8 @@ fun HomeScreen(
     val prefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
     var budget by remember { mutableLongStateOf(prefs.getLong("budget", 0L)) }
     var editingBudget by rememberSaveable { mutableStateOf(false) }
+    // Which settings dialog is open, if any.
+    var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     var sheetId by rememberSaveable { mutableStateOf<Long?>(null) }
     // Bumped on every opening so the sheet never reuses a previous opening's fields
     // (e.g. a shared SMS arriving while an edit is open must not save over that edit as a copy).
@@ -125,7 +130,7 @@ fun HomeScreen(
         onRequestHandled()
     }
     var monthKey by rememberSaveable { mutableIntStateOf(YearMonth.now().key()) }
-    val month = YearMonth.of(monthKey / 12, monthKey % 12 + 1)
+    val month = monthOfKey(monthKey)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -182,6 +187,8 @@ fun HomeScreen(
                                 text = { Text("Import CSV") },
                                 onClick = { menu = false; importer.launch(csvTypes) },
                             )
+                            HorizontalDivider()
+                            DropdownMenuItem(text = { Text("Repeating entries") }, onClick = { menu = false; dialog = "recurring" })
                         }
                     }
                 },
@@ -254,6 +261,10 @@ fun HomeScreen(
         }
     }
 
+    when (dialog) {
+        "recurring" -> RecurringDialog(recurring, onStopRecurring) { dialog = null }
+    }
+
     if (editingBudget) BudgetDialog(budget) {
         budget = it
         prefs.edit().putLong("budget", it).apply()
@@ -276,6 +287,7 @@ fun HomeScreen(
                     query = ""
                     filter = null
                 },
+                onRepeat = onAddRecurring,
                 onClose = {
                     sheetId = null
                     prefill = null
@@ -496,6 +508,32 @@ private fun Filters(query: String, onQuery: (String) -> Unit, filter: String?, o
 }
 
 @Composable
+private fun RecurringDialog(rules: List<Recurring>, onStop: (Recurring) -> Unit, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Repeating entries") },
+        text = {
+            if (rules.isEmpty()) {
+                Text("Nothing repeats yet. Turn on “Repeat every month” when you add an entry.")
+            } else {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    rules.forEach { r ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text((if (r.isIncome) "+" else "") + formatPaise(r.paise) + " · " + r.note.ifEmpty { r.category })
+                                Text("Every month on day ${r.dayOfMonth} · ${r.category}", style = MaterialTheme.typography.bodySmall)
+                            }
+                            TextButton({ onStop(r) }) { Text("Stop") }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClose) { Text("Done") } },
+    )
+}
+
+@Composable
 private fun EmptyState() {
     // Fades and rises in once, on a first-ever launch.
     val shown = remember { MutableTransitionState(false).apply { targetState = true } }
@@ -569,8 +607,10 @@ private fun AddSheet(
     prefillIncome: Boolean,
     onSave: (Expense) -> Unit,
     onDelete: () -> Unit,
+    onRepeat: (Recurring) -> Unit,
     onClose: () -> Unit,
 ) {
+    var repeat by rememberSaveable { mutableStateOf(false) }
     val today = LocalDate.now()
     val startAmount = initial?.let { paiseInput(it.paise) } ?: prefillPaise?.let(::paiseInput) ?: ""
     // TextFieldValue so a prefilled amount starts with the cursor after it, not before it.
@@ -622,6 +662,10 @@ private fun AddSheet(
         val createdAt = if (initial != null && localDay(initial.createdAt) == day) initial.createdAt
         else day.atTime(LocalTime.now()).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         onSave(Expense(initial?.id ?: 0, paise, category, note.trim(), createdAt, income))
+        // This month's entry is the one just saved, so the rule starts from the next month.
+        if (repeat && initial == null) {
+            onRepeat(Recurring(paise = paise, category = category, note = note.trim(), isIncome = income, dayOfMonth = day.dayOfMonth, lastMonth = YearMonth.from(day).key()))
+        }
         close()
     }
 
@@ -676,6 +720,15 @@ private fun AddSheet(
                 modifier = Modifier.fillMaxWidth().focusRequester(noteFocus),
             )
             AssistChip(onClick = { picking = true }, label = { Text("📅  ${dayLabel(day, today)}") })
+            if (initial == null) {
+                Row(
+                    Modifier.fillMaxWidth().toggleable(repeat, role = Role.Switch, onValueChange = { repeat = it }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Repeat every month on day ${day.dayOfMonth}", Modifier.weight(1f))
+                    Switch(repeat, onCheckedChange = null)
+                }
+            }
             Button(
                 onClick = ::save,
                 enabled = paise != null && !saved,

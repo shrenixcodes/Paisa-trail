@@ -33,9 +33,10 @@ interface ExpenseDao {
     @Delete suspend fun delete(expense: Expense)
 }
 
-@Database(entities = [Expense::class], version = 2, exportSchema = false)
+@Database(entities = [Expense::class, Recurring::class], version = 3, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun expenses(): ExpenseDao
+    abstract fun recurring(): RecurringDao
 
     companion object {
         @Volatile private var instance: AppDb? = null
@@ -55,4 +56,15 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
 }
 
 /** Every migration, oldest first. A getter so it never sees a migration before it is initialised. */
-val allMigrations get() = arrayOf(MIGRATION_1_2)
+val allMigrations get() = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+
+/** v3 adds monthly repeats. Must match the table Room generates for [Recurring]. */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `Recurring` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `paise` INTEGER NOT NULL, " +
+                "`category` TEXT NOT NULL, `note` TEXT NOT NULL, `isIncome` INTEGER NOT NULL, `dayOfMonth` INTEGER NOT NULL, " +
+                "`lastMonth` INTEGER NOT NULL)",
+        )
+    }
+}
