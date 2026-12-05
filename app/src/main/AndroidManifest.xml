@@ -7,7 +7,7 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="Paisa Trail"
-        android:theme="@style/Theme.PaisaTrail">
+        android:theme="@style/Theme.PaisaTrail.Starting">
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -47,6 +48,11 @@ class MainActivity : FragmentActivity() {
     private lateinit var prompt: BiometricPrompt
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Before super.onCreate: swaps the launch theme for the app theme. Held only until the
+        // first data arrives (usually a few frames), never longer than a second.
+        var ready = false
+        installSplashScreen().setKeepOnScreenCondition { !ready }
+        lifecycleScope.launch { delay(1_000); ready = true }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         lockOn.value = prefs.getBoolean("app_lock", false)
@@ -80,6 +86,7 @@ class MainActivity : FragmentActivity() {
             PaisaTheme {
                 // null while loading, so the empty state never flashes on launch
                 val expenses by all.collectAsState(initial = null)
+                if (expenses != null || locked.value) ready = true
                 val rules by db.recurring().all().collectAsState(initial = emptyList())
                 if (locked.value) { LockScreen(::unlock); return@PaisaTheme }
                 HomeScreen(
