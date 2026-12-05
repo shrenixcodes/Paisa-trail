@@ -2,7 +2,12 @@ package com.shrenixcodes.paisatrail
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
+import android.provider.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 
 private val light = lightColorScheme(
@@ -32,6 +37,16 @@ private val dark = darkColorScheme(
     surfaceContainerHighest = Color(0xFF303633),
 )
 
+/** True when the phone's "Remove animations" setting is on: keep fades, drop movement. */
+val LocalReduceMotion = staticCompositionLocalOf { false }
+
 @Composable
-fun PaisaTheme(content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) dark else light, content = content)
+fun PaisaTheme(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val reduceMotion = remember {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
+    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) dark else light) {
+        CompositionLocalProvider(LocalReduceMotion provides reduceMotion, content = content)
+    }
+}

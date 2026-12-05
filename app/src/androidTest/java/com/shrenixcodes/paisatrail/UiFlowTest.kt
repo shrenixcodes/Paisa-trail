@@ -41,6 +41,8 @@ class UiFlowTest {
             rule.onNodeWithText("Save expense").performScrollTo().performClick()
             waitGone("New expense")
             waitFor("Chai test")
+            // Accessibility: month arrows are labelled for TalkBack.
+            rule.onNodeWithContentDescription("Previous month").assertHasClickAction()
 
             rule.onNodeWithText("Chai test").performClick()
             waitFor("Edit expense")

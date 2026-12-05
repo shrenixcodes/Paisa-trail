@@ -53,7 +53,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextRange
@@ -181,7 +183,7 @@ fun HomeScreen(
                     var menu by remember { mutableStateOf(false) }
                     Box {
                         TextButton({ menu = true }, Modifier.semantics { contentDescription = "More options" }) {
-                            Text("⋮", style = MaterialTheme.typography.titleLarge)
+                            Text("⋮", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleLarge)
                         }
                         DropdownMenu(menu, { menu = false }) {
                             DropdownMenuItem(
@@ -272,7 +274,8 @@ fun HomeScreen(
             days.forEach { (day, list) ->
                 item(key = "day-$day") {
                     Row(
-                        Modifier.animateItem().fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                        Modifier.animateItem().fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)
+                            .semantics(mergeDescendants = true) { heading() },
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(dayLabel(day, today), style = MaterialTheme.typography.titleSmall)
@@ -364,22 +367,22 @@ private fun Summary(
     ) {
         // Lines like "Received" or the budget bar come and go; grow the card instead of jumping.
         Column(
-            Modifier.animateContentSize(tween(250, easing = easeOut)).padding(20.dp),
+            Modifier.then(if (LocalReduceMotion.current) Modifier else Modifier.animateContentSize(tween(250, easing = easeOut))).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton({ onMonth(month.minusMonths(1)) }, Modifier.semantics { contentDescription = "Previous month" }) {
-                    Text("‹", style = MaterialTheme.typography.titleLarge)
+                    Text("‹", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleLarge)
                 }
                 MonthLabel(month, Modifier.weight(1f))
                 TextButton(
                     { onMonth(month.plusMonths(1)) },
                     Modifier.semantics { contentDescription = "Next month" },
                     enabled = month < YearMonth.from(today),
-                ) { Text("›", style = MaterialTheme.typography.titleLarge) }
+                ) { Text("›", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleLarge) }
             }
             Column {
-                Text("Spent", style = MaterialTheme.typography.labelLarge)
+                Text("Spent", Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge)
                 Total(total)
                 changeLabel(total, previous)?.let {
                     Text(
@@ -417,7 +420,7 @@ private fun Summary(
                     key(name) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("${iconFor(name)} $name")
+                                IconLabel(iconFor(name), name, Modifier.weight(1f))
                                 Text(formatPaise(paise))
                             }
                             CategoryBar(paise.toFloat() / total)
@@ -425,7 +428,7 @@ private fun Summary(
                     }
                 }
             if (history.count { it.second > 0 } >= 2) {
-                Text("Last 6 months", style = MaterialTheme.typography.labelLarge)
+                Text("Last 6 months", Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge)
                 MonthsChart(history, month, YearMonth.from(today), onMonth)
             }
         }
@@ -433,29 +436,35 @@ private fun Summary(
 }
 
 @Composable
-private fun MonthLabel(month: YearMonth, modifier: Modifier) =
+private fun MonthLabel(month: YearMonth, modifier: Modifier) {
+    val reduce = LocalReduceMotion.current
     // Slides in from the side you navigated toward: spatial consistency.
     AnimatedContent(
         month, modifier,
         transitionSpec = {
+            if (reduce) return@AnimatedContent fadeIn(tween(150)) togetherWith fadeOut(tween(150))
             val dir = if (targetState > initialState) 1 else -1
             (slideInHorizontally(tween(220, easing = easeOut)) { it / 5 * dir } + fadeIn(tween(220, easing = easeOut)))
                 .togetherWith(slideOutHorizontally(tween(160, easing = easeOut)) { -it / 5 * dir } + fadeOut(tween(120)))
         },
         label = "month",
     ) { Text(it.format(monthFormat), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium) }
+}
 
 @Composable
-private fun Total(paise: Long) =
+private fun Total(paise: Long) {
+    val reduce = LocalReduceMotion.current
     AnimatedContent(
         paise,
         transitionSpec = {
+            if (reduce) return@AnimatedContent fadeIn(tween(150)) togetherWith fadeOut(tween(150))
             val dir = if (targetState > initialState) 1 else -1
             (slideInVertically(tween(200, easing = easeOut)) { it / 3 * dir } + fadeIn(tween(200, easing = easeOut)))
                 .togetherWith(slideOutVertically(tween(150, easing = easeOut)) { -it / 3 * dir } + fadeOut(tween(100)))
         },
         label = "total",
     ) { Text(formatPaise(it), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold) }
+}
 
 @Composable
 private fun CategoryBar(fraction: Float) = ProgressBar(fraction, MaterialTheme.colorScheme.primary)
@@ -468,7 +477,8 @@ private fun DailyChart(month: YearMonth, list: List<Expense>) {
     val max = perDay[peak].coerceAtLeast(1)
     // Bars grow in when a month is opened; read only in the draw phase, so no recomposition per frame.
     val grow = remember(month) { Animatable(0f) }
-    LaunchedEffect(month) { grow.animateTo(1f, tween(350, easing = easeOut)) }
+    val reduce = LocalReduceMotion.current
+    LaunchedEffect(month) { if (reduce) grow.snapTo(1f) else grow.animateTo(1f, tween(350, easing = easeOut)) }
     val bar = MaterialTheme.colorScheme.primary
     val description = "Daily spending chart. Highest: ${formatPaise(perDay[peak])} on " +
         month.atDay(peak + 1).format(DateTimeFormatter.ofPattern("d MMM"))
@@ -484,6 +494,11 @@ private fun DailyChart(month: YearMonth, list: List<Expense>) {
 }
 
 /** Spending per month, ending at the month on screen; tap a bar to open that month. */
+/** "🍜 Food" on screen; TalkBack reads just "Food". */
+@Composable
+private fun IconLabel(icon: String, name: String, modifier: Modifier = Modifier) =
+    Text("$icon $name", modifier.semantics { contentDescription = name })
+
 @Composable
 private fun MonthsChart(history: List<Pair<YearMonth, Long>>, selected: YearMonth, current: YearMonth, onMonth: (YearMonth) -> Unit) {
     val max = history.maxOf { it.second }.coerceAtLeast(1)
@@ -578,9 +593,9 @@ private fun Filters(query: String, onQuery: (String) -> Unit, filter: String?, o
         )
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(filter == null, { onFilter(null) }, { Text("All") })
-            FilterChip(filter == INCOME_FILTER, { onFilter(if (filter == INCOME_FILTER) null else INCOME_FILTER) }, { Text("💰 Income") })
+            FilterChip(filter == INCOME_FILTER, { onFilter(if (filter == INCOME_FILTER) null else INCOME_FILTER) }, { IconLabel("💰", "Income") })
             categories.forEach { (name, icon) ->
-                FilterChip(filter == name, { onFilter(if (filter == name) null else name) }, { Text("$icon $name") })
+                FilterChip(filter == name, { onFilter(if (filter == name) null else name) }, { IconLabel(icon, name) })
             }
         }
     }
@@ -632,7 +647,7 @@ private fun CategoriesDialog(onAdd: () -> Unit, onClose: () -> Unit) {
                 if (customCategories.isEmpty()) Text("Add your own, like 🏋️ Gym or 📚 Books. Built-in ones stay.")
                 customCategories.forEach { (name, icon) ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("$icon $name", Modifier.weight(1f))
+                        IconLabel(icon, name, Modifier.weight(1f))
                         // Entries already using it keep the name; only the chip goes away.
                         TextButton({ removeCategory(context, name) }) { Text("Remove") }
                     }
@@ -747,7 +762,7 @@ private fun ExpenseRow(e: Expense, onEdit: () -> Unit, onDelete: () -> Unit) {
                 Box(
                     Modifier.size(44.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
                     contentAlignment = Alignment.Center,
-                ) { Text(iconFor(e.category)) }
+                ) { Text(iconFor(e.category), Modifier.clearAndSetSemantics {}) }
             },
             supportingContent = if (e.note.isEmpty()) null else ({ Text(e.category) }),
             trailingContent = {
@@ -841,7 +856,11 @@ private fun AddSheet(
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp).imePadding(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text("${if (initial == null) "New" else "Edit"} ${if (income) "income" else "expense"}", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "${if (initial == null) "New" else "Edit"} ${if (income) "income" else "expense"}",
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleLarge,
+            )
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf(false to "Expense", true to "Income").forEachIndexed { i, (value, label) ->
                     SegmentedButton(
@@ -873,7 +892,7 @@ private fun AddSheet(
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 (if (income) incomeCategories else categories).forEach { (name, icon) ->
-                    FilterChip(name == category, { category = name }, { Text("$icon $name") })
+                    FilterChip(name == category, { category = name }, { IconLabel(icon, name) })
                 }
                 if (!income) AssistChip(onClick = { addingCategory = true }, label = { Text("+ New") })
             }
