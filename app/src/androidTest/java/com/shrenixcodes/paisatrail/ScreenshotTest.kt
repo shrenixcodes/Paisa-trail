@@ -1,8 +1,11 @@
 package com.shrenixcodes.paisatrail
 
 import android.graphics.Bitmap
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
@@ -44,9 +47,13 @@ class ScreenshotTest {
         ctx.getSharedPreferences("settings", 0).edit().putLong("budget", 15_000_00).commit()
 
         ActivityScenario.launch(MainActivity::class.java).use {
-            rule.waitUntil(10_000) { rule.onAllNodesWithText("Chai at the corner stall").fetchSemanticsNodes().isNotEmpty() }
+            rule.waitUntil(10_000) { rule.onAllNodesWithText("Received", substring = true).fetchSemanticsNodes().isNotEmpty() }
             Thread.sleep(1_000)
             shot("home")
+            // The list sits below the summary card; scroll to it for a second shot.
+            rule.onNode(hasScrollAction()).performScrollToIndex(2)
+            Thread.sleep(800)
+            shot("list")
             rule.onNodeWithText("+  Add expense").performClick()
             rule.waitUntil(10_000) { rule.onAllNodesWithText("New expense").fetchSemanticsNodes().isNotEmpty() }
             Thread.sleep(1_500)

@@ -566,7 +566,8 @@ private fun AddSheet(
     val sheet = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
         confirmValueChange = {
-            if (it == SheetValue.Hidden && dirtyNow && !discarding) { askDiscard = true; false } else true
+            // saved/discarding are read live: save() hides the sheet before the next recomposition updates dirtyNow.
+            if (it == SheetValue.Hidden && !saved && !discarding && dirtyNow) { askDiscard = true; false } else true
         },
     )
     val scope = rememberCoroutineScope()
