@@ -81,7 +81,10 @@ fun HomeScreen(
     today: LocalDate = LocalDate.now(),
     request: AddRequest? = null,
     onRequestHandled: () -> Unit = {},
+    onRequestDone: () -> Unit = {},
 ) {
+    // True while the open sheet came from a share or shortcut, so closing it can hand back to that app.
+    var fromRequest by rememberSaveable { mutableStateOf(false) }
     var prefill by rememberSaveable { mutableStateOf<Long?>(null) }
     // null = closed, 0 = new expense, otherwise the id being edited
     val context = LocalContext.current
@@ -99,6 +102,7 @@ fun HomeScreen(
         if (request == null) return@LaunchedEffect
         prefill = request.paise
         openSheet(0L)
+        fromRequest = true
         onRequestHandled()
     }
     var monthKey by rememberSaveable { mutableIntStateOf(YearMonth.now().key()) }
@@ -133,7 +137,7 @@ fun HomeScreen(
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
-        floatingActionButton = { AddButton { openSheet(0L) } },
+        floatingActionButton = { AddButton { fromRequest = false; openSheet(0L) } },
     ) { padding ->
         if (expenses == null) return@Scaffold
         val inMonth = expenses.filter { YearMonth.from(localDay(it.createdAt)) == month }
@@ -189,7 +193,7 @@ fun HomeScreen(
                     }
                 }
                 items(list, key = { it.id }) { e ->
-                    Box(Modifier.animateItem()) { ExpenseRow(e, onEdit = { openSheet(e.id) }) { delete(e) } }
+                    Box(Modifier.animateItem()) { ExpenseRow(e, onEdit = { fromRequest = false; openSheet(e.id) }) { delete(e) } }
                 }
             }
         }
@@ -216,7 +220,11 @@ fun HomeScreen(
                     query = ""
                     filter = null
                 },
-                onClose = { sheetId = null; prefill = null },
+                onClose = {
+                    sheetId = null
+                    prefill = null
+                    if (fromRequest) { fromRequest = false; onRequestDone() }
+                },
             )
         }
     }

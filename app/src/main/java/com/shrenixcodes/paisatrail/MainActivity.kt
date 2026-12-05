@@ -49,6 +49,8 @@ class MainActivity : ComponentActivity() {
                     today = today.value,
                     request = request.value,
                     onRequestHandled = { request.value = null },
+                    // Opened from another app's Share menu: go back to that app once the expense is done.
+                    onRequestDone = { if (intent?.action == Intent.ACTION_SEND) finish() },
                 )
             }
         }
