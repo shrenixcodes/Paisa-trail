@@ -50,7 +50,7 @@ class ScreenshotTest {
             Thread.sleep(1_000)
             shot("home")
             // The list sits below the summary card; scroll to it for a second shot.
-            rule.onNode(hasScrollAction()).performScrollToIndex(2)
+            rule.onNode(hasScrollToIndexAction()).performScrollToIndex(2)
             Thread.sleep(800)
             shot("list")
             rule.onNodeWithText("+  Add expense").performClick()
