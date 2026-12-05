@@ -15,6 +15,16 @@ android {
         versionCode = 1
         versionName = "0.1.0"
     }
+    // One shared key, so every build can install over the previous one without wiping data.
+    // It is a public debug key: fine for sideloading, not for the Play Store.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
