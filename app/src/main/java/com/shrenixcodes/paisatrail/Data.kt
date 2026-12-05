@@ -29,6 +29,7 @@ interface ExpenseDao {
     fun all(): Flow<List<Expense>>
 
     @Upsert suspend fun save(expense: Expense)
+    @Insert suspend fun insertAll(expenses: List<Expense>)
     @Delete suspend fun delete(expense: Expense)
 }
 

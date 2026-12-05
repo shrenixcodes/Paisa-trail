@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
                     expenses,
                     onSave = { appScope.launch { dao.save(it) } },
                     onDelete = { appScope.launch { dao.delete(it) } },
+                    onImport = { appScope.launch { dao.insertAll(it) } },
                     today = today.value,
                     request = request.value,
                     onRequestHandled = { request.value = null },

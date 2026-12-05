@@ -5,6 +5,8 @@ package com.shrenixcodes.paisatrail
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
@@ -76,6 +78,8 @@ private fun iconFor(category: String) = categories[category] ?: incomeCategories
 /** Filter value meaning "all income", kept apart from real category names. */
 private const val INCOME_FILTER = "\u0000income"
 
+private val csvTypes = arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/csv", "application/octet-stream")
+
 private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy")
 
 private fun YearMonth.key() = year * 12 + monthValue - 1
@@ -90,6 +94,7 @@ fun HomeScreen(
     expenses: List<Expense>?,
     onSave: (Expense) -> Unit,
     onDelete: (Expense) -> Unit,
+    onImport: (List<Expense>) -> Unit = {},
     today: LocalDate = LocalDate.now(),
     request: AddRequest? = null,
     onRequestHandled: () -> Unit = {},
@@ -124,6 +129,24 @@ fun HomeScreen(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
+    // ponytail: the file is read on the main thread; fine for exports of a few thousand rows.
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val message = runCatching {
+            val text = context.contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() }
+            val result = parseCsv(text)
+            val seen = expenses.orEmpty().map { it.importKey() }.toHashSet()
+            val fresh = result.expenses.filter { seen.add(it.importKey()) } // also drops repeats within the file
+            onImport(fresh)
+            listOfNotNull(
+                "Imported ${fresh.size} " + if (fresh.size == 1) "entry" else "entries",
+                (result.expenses.size - fresh.size).takeIf { it > 0 }?.let { "$it already here" },
+                result.unreadable.takeIf { it > 0 }?.let { "$it unreadable" },
+            ).joinToString(" · ")
+        }.getOrElse { it.message ?: "Couldn't read that file" }
+        scope.launch { snackbar.showSnackbar(message) }
+    }
+
     fun delete(e: Expense) {
         onDelete(e)
         scope.launch {
@@ -140,13 +163,27 @@ fun HomeScreen(
             TopAppBar(
                 title = { Text("Paisa Trail", fontWeight = FontWeight.SemiBold) },
                 actions = {
-                    TextButton(
-                        onClick = {
-                            runCatching { shareCsv(context, expenses.orEmpty()) }
-                                .onFailure { Toast.makeText(context, "Couldn't export expenses", Toast.LENGTH_LONG).show() }
-                        },
-                        enabled = !expenses.isNullOrEmpty(),
-                    ) { Text("Export") }
+                    var menu by remember { mutableStateOf(false) }
+                    Box {
+                        TextButton({ menu = true }, Modifier.semantics { contentDescription = "More options" }) {
+                            Text("⋮", style = MaterialTheme.typography.titleLarge)
+                        }
+                        DropdownMenu(menu, { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Export CSV") },
+                                enabled = !expenses.isNullOrEmpty(),
+                                onClick = {
+                                    menu = false
+                                    runCatching { shareCsv(context, expenses.orEmpty()) }
+                                        .onFailure { Toast.makeText(context, "Couldn't export expenses", Toast.LENGTH_LONG).show() }
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Import CSV") },
+                                onClick = { menu = false; importer.launch(csvTypes) },
+                            )
+                        }
+                    }
                 },
             )
         },
