@@ -652,10 +652,9 @@ private fun EmptyStateContent() {
 
 @Composable
 private fun ExpenseRow(e: Expense, onEdit: () -> Unit, onDelete: () -> Unit) {
-    val density = LocalDensity.current
     // Deliberately not saveable: an undone expense must come back un-swiped.
     val state = remember(e.id) {
-        SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, density, positionalThreshold = { it * 0.4f })
+        SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, positionalThreshold = { it * 0.4f })
     }
     val delete by rememberUpdatedState(onDelete)
     val haptic = LocalHapticFeedback.current
@@ -686,7 +685,6 @@ private fun ExpenseRow(e: Expense, onEdit: () -> Unit, onDelete: () -> Unit) {
                     contentAlignment = Alignment.Center,
                 ) { Text(iconFor(e.category)) }
             },
-            headlineContent = { Text(e.note.ifEmpty { e.category }) },
             supportingContent = if (e.note.isEmpty()) null else ({ Text(e.category) }),
             trailingContent = {
                 Text(
@@ -695,7 +693,7 @@ private fun ExpenseRow(e: Expense, onEdit: () -> Unit, onDelete: () -> Unit) {
                     color = if (e.isIncome) MaterialTheme.colorScheme.primary else Color.Unspecified,
                 )
             },
-        )
+        ) { Text(e.note.ifEmpty { e.category }) }
     }
 }
 
@@ -740,8 +738,9 @@ private fun AddSheet(
     var askDiscard by rememberSaveable { mutableStateOf(false) }
     var discarding by remember { mutableStateOf(false) }
     // Swipe-down, back and outside taps ask first when there is unsaved input.
-    val sheet = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
+    val sheet = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
         confirmValueChange = {
             // saved/discarding are read live: save() hides the sheet before the next recomposition updates dirtyNow.
             if (it == SheetValue.Hidden && !saved && !discarding && dirtyNow) { askDiscard = true; false } else true
@@ -771,7 +770,9 @@ private fun AddSheet(
 
     ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet) {
         // The sheet's window may not be attached yet on some devices; a missed focus is harmless.
-        LaunchedEffect(Unit) { if (initial == null) runCatching { focus.requestFocus() } }
+        LaunchedEffect(Unit) {
+            if (initial == null) try { focus.requestFocus() } catch (_: IllegalStateException) {}
+        }
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp).imePadding(),
             verticalArrangement = Arrangement.spacedBy(16.dp),

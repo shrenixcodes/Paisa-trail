@@ -69,5 +69,9 @@ class SpendWidgetReceiver : GlanceAppWidgetReceiver() {
 
 /** Redraws any widgets after the data they show changes. Safe to call with none placed. */
 suspend fun refreshWidgets(context: Context) {
-    runCatching { SpendWidget().updateAll(context) }
+    try {
+        SpendWidget().updateAll(context)
+    } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e // a widget glitch must never break a save
+    }
 }

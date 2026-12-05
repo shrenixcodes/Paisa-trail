@@ -70,5 +70,5 @@ private fun offerToAdd(context: Context, text: String, paise: Long, income: Bool
         .setContentIntent(tap)
         .setAutoCancel(true)
         .build()
-    runCatching { manager.notify(id, notification) }
+    try { manager.notify(id, notification) } catch (_: SecurityException) {} // access revoked in between
 }
