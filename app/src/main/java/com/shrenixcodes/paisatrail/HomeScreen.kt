@@ -274,7 +274,11 @@ private fun Summary(month: YearMonth, list: List<Expense>, today: LocalDate, pre
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         shape = MaterialTheme.shapes.extraLarge,
     ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Lines like "Received" or the budget bar come and go; grow the card instead of jumping.
+        Column(
+            Modifier.animateContentSize(tween(250, easing = easeOut)).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton({ onMonth(month.minusMonths(1)) }, Modifier.semantics { contentDescription = "Previous month" }) {
                     Text("‹", style = MaterialTheme.typography.titleLarge)
