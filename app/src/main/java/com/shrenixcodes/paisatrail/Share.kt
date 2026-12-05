@@ -11,4 +11,4 @@ fun findAmount(text: String): Long? = amountInText.findAll(text)
     .firstNotNullOfOrNull { parsePaise(it.groupValues[1]) }
 
 /** A request from outside the app to open the add sheet; [id] makes each request distinct. */
-data class AddRequest(val paise: Long?, val id: Long = System.nanoTime())
+data class AddRequest(val paise: Long?, val income: Boolean = false, val id: Long = System.nanoTime())

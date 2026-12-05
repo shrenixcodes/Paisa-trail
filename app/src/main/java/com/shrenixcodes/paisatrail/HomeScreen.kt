@@ -52,6 +52,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.time.Instant
+import kotlin.math.abs
 import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.LocalDate
@@ -63,6 +64,15 @@ import kotlinx.coroutines.launch
 private val categories = linkedMapOf(
     "Food" to "🍜", "Travel" to "🚌", "Bills" to "🧾", "Shopping" to "🛍️", "Other" to "✨",
 )
+
+private val incomeCategories = linkedMapOf(
+    "Salary" to "💼", "Refund" to "↩️", "Gift" to "🎁", "Income" to "💰",
+)
+
+private fun iconFor(category: String) = categories[category] ?: incomeCategories[category].orEmpty()
+
+/** Filter value meaning "all income", kept apart from real category names. */
+private const val INCOME_FILTER = "\u0000income"
 
 private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy")
 
@@ -86,6 +96,7 @@ fun HomeScreen(
     // True while the open sheet came from a share or shortcut, so closing it can hand back to that app.
     var fromRequest by rememberSaveable { mutableStateOf(false) }
     var prefill by rememberSaveable { mutableStateOf<Long?>(null) }
+    var prefillIncome by rememberSaveable { mutableStateOf(false) }
     // null = closed, 0 = new expense, otherwise the id being edited
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
@@ -101,6 +112,7 @@ fun HomeScreen(
     LaunchedEffect(request) {
         if (request == null) return@LaunchedEffect
         prefill = request.paise
+        prefillIncome = request.income
         openSheet(0L)
         fromRequest = true
         onRequestHandled()
@@ -137,12 +149,12 @@ fun HomeScreen(
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
-        floatingActionButton = { AddButton { fromRequest = false; openSheet(0L) } },
+        floatingActionButton = { AddButton { fromRequest = false; prefill = null; prefillIncome = false; openSheet(0L) } },
     ) { padding ->
         if (expenses == null) return@Scaffold
         val inMonth = expenses.filter { YearMonth.from(localDay(it.createdAt)) == month }
         val shown = inMonth.filter {
-            (filter == null || it.category == filter) &&
+            (filter == null || (filter == INCOME_FILTER && it.isIncome) || it.category == filter) &&
                 (query.isBlank() || it.note.contains(query.trim(), ignoreCase = true) || it.category.contains(query.trim(), ignoreCase = true))
         }
         val days = shown.groupBy { localDay(it.createdAt) }
@@ -153,7 +165,7 @@ fun HomeScreen(
             item(key = "summary") {
                 Summary(
                     month, inMonth, today,
-                    previous = expenses.filter { YearMonth.from(localDay(it.createdAt)) == month.minusMonths(1) }.sumOf { it.paise },
+                    previous = expenses.filter { !it.isIncome && YearMonth.from(localDay(it.createdAt)) == month.minusMonths(1) }.sumOf { it.paise },
                     onMonth = { monthKey = it.key() }, budget = budget, onBudget = { editingBudget = true })
             }
             when {
@@ -189,7 +201,11 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(dayLabel(day, today), style = MaterialTheme.typography.titleSmall)
-                        Text(formatPaise(list.sumOf { it.paise }), style = MaterialTheme.typography.titleSmall)
+                        val spent = list.filterNot { it.isIncome }.sumOf { it.paise }
+                        Text(
+                            if (spent > 0) formatPaise(spent) else "+" + formatPaise(list.sumOf { it.paise }),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
                     }
                 }
                 items(list, key = { it.id }) { e ->
@@ -211,6 +227,7 @@ fun HomeScreen(
             AddSheet(
                 initial,
                 prefillPaise = prefill,
+                prefillIncome = prefillIncome,
                 // Close first, then delete: deleting removes the expense this sheet is showing.
                 onDelete = { initial?.let(::delete) },
                 onSave = {
@@ -223,6 +240,7 @@ fun HomeScreen(
                 onClose = {
                     sheetId = null
                     prefill = null
+                    prefillIncome = false
                     if (fromRequest) { fromRequest = false; onRequestDone() }
                 },
             )
@@ -246,7 +264,9 @@ private fun AddButton(onClick: () -> Unit) {
 
 @Composable
 private fun Summary(month: YearMonth, list: List<Expense>, today: LocalDate, previous: Long, onMonth: (YearMonth) -> Unit, budget: Long, onBudget: () -> Unit) {
-    val total = list.sumOf { it.paise }
+    val spending = list.filterNot { it.isIncome }
+    val total = spending.sumOf { it.paise }
+    val received = list.filter { it.isIncome }.sumOf { it.paise }
     Card(
         Modifier.fillMaxWidth().padding(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -275,7 +295,13 @@ private fun Summary(month: YearMonth, list: List<Expense>, today: LocalDate, pre
                     )
                 }
             }
-            if (total > 0) DailyChart(month, list)
+            if (received > 0) {
+                Text(
+                    "Received ${formatPaise(received)} · Net ${if (received >= total) "+" else "−"}${formatPaise(abs(received - total))}",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            if (total > 0) DailyChart(month, spending)
             if (month == YearMonth.from(today)) {
                 projectMonth(total, today.dayOfMonth, month.lengthOfMonth())?.let { projected ->
                     val overBudget = budget > 0 && projected > budget
@@ -290,14 +316,14 @@ private fun Summary(month: YearMonth, list: List<Expense>, today: LocalDate, pre
             TextButton(onBudget, contentPadding = PaddingValues(0.dp)) {
                 Text(if (budget > 0) "Edit budget" else "Set a monthly budget")
             }
-            list.groupBy { it.category }
+            spending.groupBy { it.category }
                 .mapValues { (_, items) -> items.sumOf { it.paise } }
                 .entries.sortedByDescending { it.value }
                 .forEach { (name, paise) ->
                     key(name) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("${categories[name].orEmpty()} $name")
+                                Text("${iconFor(name)} $name")
                                 Text(formatPaise(paise))
                             }
                             CategoryBar(paise.toFloat() / total)
@@ -418,6 +444,7 @@ private fun Filters(query: String, onQuery: (String) -> Unit, filter: String?, o
         )
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(filter == null, { onFilter(null) }, { Text("All") })
+            FilterChip(filter == INCOME_FILTER, { onFilter(if (filter == INCOME_FILTER) null else INCOME_FILTER) }, { Text("💰 Income") })
             categories.forEach { (name, icon) ->
                 FilterChip(filter == name, { onFilter(if (filter == name) null else name) }, { Text("$icon $name") })
             }
@@ -477,11 +504,17 @@ private fun ExpenseRow(e: Expense, onEdit: () -> Unit, onDelete: () -> Unit) {
                 Box(
                     Modifier.size(44.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
                     contentAlignment = Alignment.Center,
-                ) { Text(categories[e.category].orEmpty()) }
+                ) { Text(iconFor(e.category)) }
             },
             headlineContent = { Text(e.note.ifEmpty { e.category }) },
             supportingContent = if (e.note.isEmpty()) null else ({ Text(e.category) }),
-            trailingContent = { Text(formatPaise(e.paise), style = MaterialTheme.typography.titleMedium) },
+            trailingContent = {
+                Text(
+                    (if (e.isIncome) "+" else "") + formatPaise(e.paise),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (e.isIncome) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                )
+            },
         )
     }
 }
@@ -490,6 +523,7 @@ private fun ExpenseRow(e: Expense, onEdit: () -> Unit, onDelete: () -> Unit) {
 private fun AddSheet(
     initial: Expense?,
     prefillPaise: Long?,
+    prefillIncome: Boolean,
     onSave: (Expense) -> Unit,
     onDelete: () -> Unit,
     onClose: () -> Unit,
@@ -497,7 +531,10 @@ private fun AddSheet(
     val today = LocalDate.now()
     var amount by rememberSaveable { mutableStateOf(initial?.let { paiseInput(it.paise) } ?: prefillPaise?.let(::paiseInput) ?: "") }
     var note by rememberSaveable { mutableStateOf(initial?.note ?: "") }
-    var category by rememberSaveable { mutableStateOf(initial?.category ?: categories.keys.first()) }
+    val startIncome = initial?.isIncome ?: prefillIncome
+    var income by rememberSaveable { mutableStateOf(startIncome) }
+    val startCategory = initial?.category ?: (if (startIncome) incomeCategories else categories).keys.first()
+    var category by rememberSaveable { mutableStateOf(startCategory) }
     var epochDay by rememberSaveable { mutableLongStateOf((initial?.let { localDay(it.createdAt) } ?: today).toEpochDay()) }
     var picking by rememberSaveable { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
@@ -507,7 +544,8 @@ private fun AddSheet(
     val dirty = !saved && (
         amount != (initial?.let { paiseInput(it.paise) } ?: prefillPaise?.let(::paiseInput) ?: "") ||
             note != (initial?.note ?: "") ||
-            category != (initial?.category ?: categories.keys.first()) ||
+            income != startIncome ||
+            category != startCategory ||
             epochDay != (initial?.let { localDay(it.createdAt) } ?: today).toEpochDay()
         )
     val dirtyNow by rememberUpdatedState(dirty)
@@ -533,7 +571,7 @@ private fun AddSheet(
         // Keep the original time when the day is unchanged so the entry keeps its place in the list.
         val createdAt = if (initial != null && localDay(initial.createdAt) == day) initial.createdAt
         else day.atTime(LocalTime.now()).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        onSave(Expense(initial?.id ?: 0, paise, category, note.trim(), createdAt))
+        onSave(Expense(initial?.id ?: 0, paise, category, note.trim(), createdAt, income))
         close()
     }
 
@@ -544,7 +582,21 @@ private fun AddSheet(
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp).imePadding(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(if (initial == null) "New expense" else "Edit expense", style = MaterialTheme.typography.titleLarge)
+            Text("${if (initial == null) "New" else "Edit"} ${if (income) "income" else "expense"}", style = MaterialTheme.typography.titleLarge)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf(false to "Expense", true to "Income").forEachIndexed { i, (value, label) ->
+                    SegmentedButton(
+                        selected = income == value,
+                        onClick = {
+                            if (income != value) {
+                                income = value
+                                category = (if (value) incomeCategories else categories).keys.first()
+                            }
+                        },
+                        shape = SegmentedButtonDefaults.itemShape(i, 2),
+                    ) { Text(label) }
+                }
+            }
             OutlinedTextField(
                 amount, { amount = it },
                 label = { Text("Amount") },
@@ -559,7 +611,7 @@ private fun AddSheet(
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                categories.forEach { (name, icon) ->
+                (if (income) incomeCategories else categories).forEach { (name, icon) ->
                     FilterChip(name == category, { category = name }, { Text("$icon $name") })
                 }
             }
