@@ -1,7 +1,14 @@
 package com.shrenixcodes.paisatrail
 
 import android.content.Intent
+import android.Manifest
+import android.app.StatusBarManager
+import android.content.ComponentName
+import android.graphics.drawable.Icon
+import android.os.Build
 import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import android.app.KeyguardManager
 import android.os.SystemClock
 import android.view.WindowManager
@@ -52,6 +59,11 @@ class MainActivity : FragmentActivity() {
     private var leftAt = 0L // when the app was last left unlocked (elapsedRealtime); 0 = not unlocked yet
     private var authenticating = false // the PIN screen stops this activity; don't prompt twice
     private lateinit var prompt: BiometricPrompt
+
+    private val quickAdd = mutableStateOf(false)
+    private val notifyPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) setQuickAdd(true) else toast("Allow notifications to show quick add")
+    }
 
     private val update = mutableStateOf<Release?>(null)
     private val updating = mutableStateOf(false)
@@ -116,6 +128,9 @@ class MainActivity : FragmentActivity() {
                     request = request.value,
                     onRequestHandled = { request.value = null },
                     onCheckUpdates = { checkForUpdate(manual = true) },
+                    quickAdd = quickAdd.value,
+                    onQuickAddChange = ::setQuickAdd,
+                    onAddTile = if (Build.VERSION.SDK_INT >= 33) ::addTile else null,
                     // Opened from another app's Share menu: go back to that app once the expense is done.
                     onRequestDone = { if (intent?.action == Intent.ACTION_SEND) finish() },
                 )
@@ -128,6 +143,9 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Re-pin after a reboot or a swipe-away (Android 14+ lets users dismiss it).
+        quickAdd.value = prefs.getBoolean("quick_add", false)
+        if (quickAdd.value) showQuickAdd(this)
         if (lockOn.value && (leftAt == 0L || SystemClock.elapsedRealtime() - leftAt > 60_000)) locked.value = true
         if (locked.value) unlock()
     }
@@ -187,6 +205,26 @@ class MainActivity : FragmentActivity() {
         update.value = null
     }
 
+    private fun setQuickAdd(on: Boolean) {
+        if (on && !showQuickAdd(this)) {
+            if (Build.VERSION.SDK_INT >= 33) notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        if (!on) hideQuickAdd(this)
+        prefs.edit().putBoolean("quick_add", on).apply()
+        quickAdd.value = on
+    }
+
+    @RequiresApi(33)
+    private fun addTile() {
+        getSystemService(StatusBarManager::class.java).requestAddTileService(
+            ComponentName(this, QuickAddTile::class.java),
+            getString(R.string.shortcut_add),
+            Icon.createWithResource(this, R.drawable.ic_launcher_foreground),
+            mainExecutor,
+        ) { }
+    }
+
     private fun setAppLock(on: Boolean) {
         if (on && !getSystemService(KeyguardManager::class.java).isDeviceSecure) {
             Toast.makeText(this, "Set a screen lock (PIN, pattern or fingerprint) on your phone first", Toast.LENGTH_LONG).show()
@@ -223,11 +261,13 @@ class MainActivity : FragmentActivity() {
                 request.value = AddRequest(text?.let(::findAmount), income = text != null && looksLikeIncome(text))
             }
             ACTION_ADD -> request.value = AddRequest(null)
+            ACTION_ADD_INCOME -> request.value = AddRequest(null, income = true)
         }
     }
 
     companion object {
         const val ACTION_ADD = "com.shrenixcodes.paisatrail.ADD"
+        const val ACTION_ADD_INCOME = "com.shrenixcodes.paisatrail.ADD_INCOME"
         const val ACTION_CAPTURE = "com.shrenixcodes.paisatrail.CAPTURE"
     }
 }

@@ -104,6 +104,9 @@ fun HomeScreen(
     onRequestHandled: () -> Unit = {},
     onRequestDone: () -> Unit = {},
     onCheckUpdates: () -> Unit = {},
+    quickAdd: Boolean = false,
+    onQuickAddChange: (Boolean) -> Unit = {},
+    onAddTile: (() -> Unit)? = null,
     appLock: Boolean = false,
     onAppLockChange: (Boolean) -> Unit = {},
     recurring: List<Recurring> = emptyList(),
@@ -197,6 +200,13 @@ fun HomeScreen(
                             HorizontalDivider()
                             DropdownMenuItem(text = { Text("Categories") }, onClick = { menu = false; dialog = "categories" })
                             DropdownMenuItem(text = { Text("Repeating entries") }, onClick = { menu = false; dialog = "recurring" })
+                            DropdownMenuItem(
+                                text = { Text(if (quickAdd) "Quick-add notification: on" else "Quick-add notification: off") },
+                                onClick = { menu = false; onQuickAddChange(!quickAdd) },
+                            )
+                            onAddTile?.let { add ->
+                                DropdownMenuItem(text = { Text("Add Quick Settings tile") }, onClick = { menu = false; add() })
+                            }
                             DropdownMenuItem(text = { Text("Check for updates") }, onClick = { menu = false; onCheckUpdates() })
                             HorizontalDivider()
                             DropdownMenuItem(text = { Text("Payment capture") }, onClick = { menu = false; dialog = "capture" })

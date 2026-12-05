@@ -9,4 +9,13 @@
             android:targetPackage="com.shrenixcodes.paisatrail"
             android:targetClass="com.shrenixcodes.paisatrail.MainActivity" />
     </shortcut>
+    <shortcut
+        android:shortcutId="add_income"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_add_income">
+        <intent
+            android:action="com.shrenixcodes.paisatrail.ADD_INCOME"
+            android:targetPackage="com.shrenixcodes.paisatrail"
+            android:targetClass="com.shrenixcodes.paisatrail.MainActivity" />
+    </shortcut>
 </shortcuts>

@@ -1,4 +1,5 @@
 <resources>
     <string name="shortcut_add">Add expense</string>
+    <string name="shortcut_add_income">Add income</string>
     <string name="widget_description">This month\'s spending and a quick Add button</string>
 </resources>
