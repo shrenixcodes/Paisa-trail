@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -220,9 +221,13 @@ fun HomeScreen(
             contentPadding = PaddingValues(bottom = 96.dp),
         ) {
             item(key = "summary") {
+                val spentByMonth = expenses.filterNot { it.isIncome }
+                    .groupBy { YearMonth.from(localDay(it.createdAt)) }
+                    .mapValues { (_, list) -> list.sumOf { it.paise } }
                 Summary(
                     month, inMonth, today,
-                    previous = expenses.filter { !it.isIncome && YearMonth.from(localDay(it.createdAt)) == month.minusMonths(1) }.sumOf { it.paise },
+                    previous = spentByMonth[month.minusMonths(1)] ?: 0,
+                    history = (5L downTo 0L).map { month.minusMonths(it) }.map { it to (spentByMonth[it] ?: 0L) },
                     onMonth = { monthKey = it.key() }, budget = budget, onBudget = { editingBudget = true })
             }
             when {
@@ -329,7 +334,13 @@ private fun AddButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun Summary(month: YearMonth, list: List<Expense>, today: LocalDate, previous: Long, onMonth: (YearMonth) -> Unit, budget: Long, onBudget: () -> Unit) {
+private fun Summary(
+    month: YearMonth,
+    list: List<Expense>,
+    today: LocalDate,
+    previous: Long,
+    history: List<Pair<YearMonth, Long>>,
+    onMonth: (YearMonth) -> Unit, budget: Long, onBudget: () -> Unit) {
     val spending = list.filterNot { it.isIncome }
     val total = spending.sumOf { it.paise }
     val received = list.filter { it.isIncome }.sumOf { it.paise }
@@ -400,6 +411,10 @@ private fun Summary(month: YearMonth, list: List<Expense>, today: LocalDate, pre
                         }
                     }
                 }
+            if (history.count { it.second > 0 } >= 2) {
+                Text("Last 6 months", style = MaterialTheme.typography.labelLarge)
+                MonthsChart(history, month, YearMonth.from(today), onMonth)
+            }
         }
     }
 }
@@ -451,6 +466,42 @@ private fun DailyChart(month: YearMonth, list: List<Expense>) {
             if (paise == 0L) return@forEachIndexed
             val h = maxOf(size.height * paise / max, 3.dp.toPx()) * grow.value
             drawRoundRect(bar, Offset(i * slot + (slot - w) / 2, size.height - h), Size(w, h), CornerRadius(w / 2))
+        }
+    }
+}
+
+/** Spending per month, ending at the month on screen; tap a bar to open that month. */
+@Composable
+private fun MonthsChart(history: List<Pair<YearMonth, Long>>, selected: YearMonth, current: YearMonth, onMonth: (YearMonth) -> Unit) {
+    val max = history.maxOf { it.second }.coerceAtLeast(1)
+    Row(
+        Modifier.fillMaxWidth().height(96.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        history.forEachIndexed { i, (m, paise) ->
+            key(i) {
+                val fraction by animateFloatAsState(paise.toFloat() / max, tween(300, easing = easeOut), label = "month-bar")
+                val label = m.format(DateTimeFormatter.ofPattern("MMM"))
+                Column(
+                    Modifier.weight(1f).fillMaxHeight()
+                        .clickable(enabled = m <= current, onClickLabel = "Show ${m.format(monthFormat)}") { onMonth(m) }
+                        .semantics(mergeDescendants = true) { contentDescription = "${m.format(monthFormat)}: ${formatPaise(paise)}" },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                        Box(
+                            Modifier.fillMaxWidth(0.6f)
+                                .fillMaxHeight(if (paise > 0) fraction.coerceAtLeast(0.04f) else 0f)
+                                .background(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = if (m == selected) 1f else 0.35f),
+                                    RoundedCornerShape(4.dp),
+                                ),
+                        )
+                    }
+                    Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = if (m == selected) FontWeight.Bold else null)
+                }
+            }
         }
     }
 }
