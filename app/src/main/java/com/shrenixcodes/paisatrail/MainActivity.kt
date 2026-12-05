@@ -10,7 +10,12 @@ import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,6 +37,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -46,6 +52,9 @@ class MainActivity : FragmentActivity() {
     private var leftAt = 0L // when the app was last left unlocked (elapsedRealtime); 0 = not unlocked yet
     private var authenticating = false // the PIN screen stops this activity; don't prompt twice
     private lateinit var prompt: BiometricPrompt
+
+    private val update = mutableStateOf<Release?>(null)
+    private val updating = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before super.onCreate: swaps the launch theme for the app theme. Held only until the
@@ -81,6 +90,10 @@ class MainActivity : FragmentActivity() {
             }
         }
         val dao = db.expenses()
+        // At most once a day, on a fresh start.
+        if (savedInstanceState == null && System.currentTimeMillis() - prefs.getLong("update_checked_at", 0) > 86_400_000) {
+            checkForUpdate(manual = false)
+        }
         val all = dao.all()
         setContent {
             PaisaTheme {
@@ -102,9 +115,13 @@ class MainActivity : FragmentActivity() {
                     onAppLockChange = ::setAppLock,
                     request = request.value,
                     onRequestHandled = { request.value = null },
+                    onCheckUpdates = { checkForUpdate(manual = true) },
                     // Opened from another app's Share menu: go back to that app once the expense is done.
                     onRequestDone = { if (intent?.action == Intent.ACTION_SEND) finish() },
                 )
+                update.value?.let { release ->
+                    UpdateDialog(release, updating.value, onUpdate = { startUpdate(release) }, onLater = { skipUpdate(release) })
+                }
             }
         }
     }
@@ -135,6 +152,39 @@ class MainActivity : FragmentActivity() {
                 .setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)
                 .build(),
         )
+    }
+
+    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
+    private fun checkForUpdate(manual: Boolean) = lifecycleScope.launch {
+        val release = try { latestRelease() } catch (e: Exception) { if (e is CancellationException) throw e; null }
+        if (release != null) prefs.edit().putLong("update_checked_at", System.currentTimeMillis()).apply()
+        when {
+            release == null -> if (manual) toast("Couldn't reach GitHub. Try again later")
+            !isNewer(release.version, installedVersion(this@MainActivity)) ->
+                if (manual) toast("You have the latest version (${installedVersion(this@MainActivity)})")
+            !manual && prefs.getString("skipped_update", null) == release.version -> Unit // asked before; "Not now"
+            else -> update.value = release
+        }
+    }
+
+    private fun startUpdate(release: Release) = lifecycleScope.launch {
+        updating.value = true
+        try {
+            val file = downloadApk(applicationContext, release.apkUrl)
+            if (installApk(this@MainActivity, file)) update.value = null
+            else toast("Allow installs from Paisa Trail, then tap Update again")
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            toast("Download failed. Check your connection and try again")
+        } finally {
+            updating.value = false
+        }
+    }
+
+    private fun skipUpdate(release: Release) {
+        prefs.edit().putString("skipped_update", release.version).apply()
+        update.value = null
     }
 
     private fun setAppLock(on: Boolean) {
@@ -195,4 +245,23 @@ private fun LockScreen(onUnlock: () -> Unit) {
             Button(onUnlock) { Text("Unlock") }
         }
     }
+}
+
+@Composable
+private fun UpdateDialog(release: Release, busy: Boolean, onUpdate: () -> Unit, onLater: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = { if (!busy) onLater() },
+        title = { Text("Update to ${release.version}?") },
+        text = {
+            Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
+                Text(release.notes.ifBlank { "A new version of Paisa Trail is ready." }.take(1_500))
+                if (busy) {
+                    Spacer(Modifier.height(12.dp))
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+            }
+        },
+        confirmButton = { TextButton(onUpdate, enabled = !busy) { Text(if (busy) "Downloading…" else "Update") } },
+        dismissButton = { TextButton(onLater, enabled = !busy) { Text("Not now") } },
+    )
 }

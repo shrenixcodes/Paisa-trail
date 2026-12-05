@@ -70,6 +70,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 } # history for the release notes
       - uses: actions/download-artifact@v4
         with: { name: paisa-trail-debug }
       - env:
@@ -78,4 +79,7 @@ jobs:
           V="v$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)"
           gh release view "$V" >/dev/null 2>&1 && { echo "$V already released"; exit 0; }
           cp app-debug.apk "paisa-trail-$V.apk"
-          gh release create "$V" "paisa-trail-$V.apk" --target "$GITHUB_SHA" --title "Paisa Trail $V" --generate-notes
+          # Notes = commit subjects since the previous release; the app shows them in its update dialog.
+          PREV=$(gh release view --json tagName -q .tagName 2>/dev/null || true)
+          git log ${PREV:+$PREV..}HEAD --no-merges --pretty='- %s' | grep -vE '\[skip ci\]|^- temp:|^- Version ' > notes.md || true
+          gh release create "$V" "paisa-trail-$V.apk" --target "$GITHUB_SHA" --title "Paisa Trail $V" --notes-file notes.md
