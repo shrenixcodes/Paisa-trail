@@ -13,7 +13,7 @@ An offline-first Android expense tracker built for UPI. Log spending and income 
 ## Download
 
 Get the latest APK from [Releases](https://github.com/shrenixcodes/Paisa-trail/releases) and install it (Android 8.0+).
-Every build is signed with the same key, so new versions install over old ones and keep your data.
+Every build is signed with the same key, so new versions install over old ones and keep your data. From 0.4.0 on, the app updates itself.
 
 ## Features
 
@@ -30,11 +30,14 @@ Every build is signed with the same key, so new versions install over old ones a
 - **Home-screen widget** with this month's spending and a quick Add button
 - **App lock** with fingerprint or screen-lock PIN; hides content in Recents
 - **Backup**: export to CSV and import it back (duplicates skipped)
-- **Dark mode**, launcher shortcut, haptics and restrained motion
+- **Quick add from anywhere**: Quick Settings tile, an optional pinned notification with + Expense / + Income, launcher shortcuts and the widget
+- **In-app updates**: checks GitHub once a day (or from the menu) and installs new versions on tap
+- **Accessible**: TalkBack-friendly labels and headings, large-text layouts, and respects the phone's "Remove animations" setting
+- **Dark mode**, splash screen, haptics and restrained motion
 
 ## Privacy
 
-- No internet permission: nothing is uploaded, ever.
+- Internet is used for one thing only: asking GitHub for the newest release and downloading it when you tap **Update**. Your entries are never sent anywhere.
 - Cloud backup and device-to-device transfer are switched off for the database; use **Export CSV** to move data.
 - Payment capture is off until you grant notification access, and it saves nothing on its own.
 
