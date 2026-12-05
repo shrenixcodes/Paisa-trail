@@ -24,7 +24,12 @@ class UiFlowTest {
     }
 
     private fun waitFor(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
-    private fun waitGone(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
+    private fun waitGone(text: String) = try {
+        rule.waitUntil(10_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
+    } catch (e: Throwable) {
+        // Dump what is on screen so a CI failure says why.
+        throw AssertionError("\"$text\" still shown. Screen:\n" + rule.onAllNodes(isRoot()).printToString(maxDepth = 30), e)
+    }
 
     @Test fun addEditDeleteAndUndo() {
         ActivityScenario.launch(MainActivity::class.java).use {
