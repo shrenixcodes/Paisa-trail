@@ -504,7 +504,23 @@ private fun AddSheet(
     var saved by remember { mutableStateOf(false) }
     val paise = parsePaise(amount)
     val day = LocalDate.ofEpochDay(epochDay)
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // Values the sheet opened with; anything else counts as unsaved input.
+    val dirty = !saved && (
+        amount != (initial?.let { paiseInput(it.paise) } ?: prefillPaise?.let(::paiseInput) ?: "") ||
+            note != (initial?.note ?: "") ||
+            category != (initial?.category ?: categories.keys.first()) ||
+            epochDay != (initial?.let { localDay(it.createdAt) } ?: today).toEpochDay()
+        )
+    val dirtyNow by rememberUpdatedState(dirty)
+    var askDiscard by rememberSaveable { mutableStateOf(false) }
+    var discarding by remember { mutableStateOf(false) }
+    // Swipe-down, back and outside taps ask first when there is unsaved input.
+    val sheet = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = {
+            if (it == SheetValue.Hidden && dirtyNow && !discarding) { askDiscard = true; false } else true
+        },
+    )
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
 
@@ -571,6 +587,17 @@ private fun AddSheet(
                 ) { Text("Delete expense") }
             }
         }
+    }
+
+    if (askDiscard) {
+        AlertDialog(
+            onDismissRequest = { askDiscard = false },
+            title = { Text(if (initial == null) "Discard this expense?" else "Discard your changes?") },
+            confirmButton = {
+                TextButton({ askDiscard = false; discarding = true; close() }) { Text("Discard") }
+            },
+            dismissButton = { TextButton({ askDiscard = false }) { Text("Keep editing") } },
+        )
     }
 
     if (picking) {
