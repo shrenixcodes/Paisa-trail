@@ -98,6 +98,8 @@ fun HomeScreen(
     request: AddRequest? = null,
     onRequestHandled: () -> Unit = {},
     onRequestDone: () -> Unit = {},
+    appLock: Boolean = false,
+    onAppLockChange: (Boolean) -> Unit = {},
     recurring: List<Recurring> = emptyList(),
     onAddRecurring: (Recurring) -> Unit = {},
     onStopRecurring: (Recurring) -> Unit = {},
@@ -189,6 +191,10 @@ fun HomeScreen(
                             HorizontalDivider()
                             DropdownMenuItem(text = { Text("Categories") }, onClick = { menu = false; dialog = "categories" })
                             DropdownMenuItem(text = { Text("Repeating entries") }, onClick = { menu = false; dialog = "recurring" })
+                            DropdownMenuItem(
+                                text = { Text(if (appLock) "App lock: on" else "App lock: off") },
+                                onClick = { menu = false; onAppLockChange(!appLock) },
+                            )
                         }
                     }
                 },
