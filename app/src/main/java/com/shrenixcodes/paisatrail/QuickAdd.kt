@@ -30,7 +30,9 @@ class QuickAddTile : TileService() {
         if (isLocked) unlockAndRun(::open) else open()
     }
 
-    @Suppress("DEPRECATION") // the Intent overload is the only one before Android 14
+    // The Intent overload is the only one before Android 14.
+    @Suppress("DEPRECATION")
+    @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun open() {
         if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(addPending(this, MainActivity.ACTION_ADD, 10))
         else startActivityAndCollapse(addIntent(this, MainActivity.ACTION_ADD))
