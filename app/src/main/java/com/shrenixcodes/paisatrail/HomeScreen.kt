@@ -124,17 +124,8 @@ fun HomeScreen(
                 actions = {
                     TextButton(
                         onClick = {
-                            // ponytail: CSV goes as share text, which Android caps near 1 MB (~10k expenses).
-                            // Past that, switch to a file via FileProvider.
-                            val csv = toCsv(expenses.orEmpty())
-                            val send = Intent(Intent.ACTION_SEND)
-                                .setType("text/csv")
-                                .putExtra(Intent.EXTRA_SUBJECT, "Paisa Trail expenses")
-                                .putExtra(Intent.EXTRA_TEXT, csv)
-                            val error = if (csv.length > 400_000) "Too many expenses to export at once"
-                            else runCatching { context.startActivity(Intent.createChooser(send, "Export expenses")) }
-                                .exceptionOrNull()?.let { "Couldn't open sharing" }
-                            error?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+                            runCatching { shareCsv(context, expenses.orEmpty()) }
+                                .onFailure { Toast.makeText(context, "Couldn't export expenses", Toast.LENGTH_LONG).show() }
                         },
                         enabled = !expenses.isNullOrEmpty(),
                     ) { Text("Export") }
