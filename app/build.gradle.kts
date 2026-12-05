@@ -6,11 +6,11 @@ plugins {
 
 android {
     namespace = "com.shrenixcodes.paisatrail"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         applicationId = "com.shrenixcodes.paisatrail"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
     }
