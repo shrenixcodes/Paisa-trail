@@ -199,9 +199,12 @@ fun HomeScreen(
                                 text = { Text("Import CSV") },
                                 onClick = { menu = false; importer.launch(csvTypes) },
                             )
+                            // Groups: data · organising · ways to add · app (matches the Figma design).
                             HorizontalDivider()
                             DropdownMenuItem(text = { Text("Categories") }, onClick = { menu = false; dialog = "categories" })
                             DropdownMenuItem(text = { Text("Repeating entries") }, onClick = { menu = false; dialog = "recurring" })
+                            HorizontalDivider()
+                            DropdownMenuItem(text = { Text("Payment capture") }, onClick = { menu = false; dialog = "capture" })
                             DropdownMenuItem(
                                 text = { Text(if (quickAdd) "Quick-add notification: on" else "Quick-add notification: off") },
                                 onClick = { menu = false; onQuickAddChange(!quickAdd) },
@@ -209,13 +212,12 @@ fun HomeScreen(
                             onAddTile?.let { add ->
                                 DropdownMenuItem(text = { Text("Add Quick Settings tile") }, onClick = { menu = false; add() })
                             }
-                            DropdownMenuItem(text = { Text("Check for updates") }, onClick = { menu = false; onCheckUpdates() })
                             HorizontalDivider()
-                            DropdownMenuItem(text = { Text("Payment capture") }, onClick = { menu = false; dialog = "capture" })
                             DropdownMenuItem(
                                 text = { Text(if (appLock) "App lock: on" else "App lock: off") },
                                 onClick = { menu = false; onAppLockChange(!appLock) },
                             )
+                            DropdownMenuItem(text = { Text("Check for updates") }, onClick = { menu = false; onCheckUpdates() })
                         }
                     }
                 },
@@ -918,7 +920,7 @@ private fun AddSheet(
                 onClick = ::save,
                 enabled = paise != null && !saved,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text(if (initial == null) "Save expense" else "Save changes") }
+            ) { Text(if (initial != null) "Save changes" else if (income) "Save income" else "Save expense") }
             if (initial != null) {
                 TextButton(
                     onClick = { saved = true; close(then = onDelete) },
