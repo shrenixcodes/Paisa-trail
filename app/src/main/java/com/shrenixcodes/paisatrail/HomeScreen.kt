@@ -3,11 +3,15 @@
 package com.shrenixcodes.paisatrail
 
 import android.content.Context
+import android.Manifest
 import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
+import androidx.core.app.NotificationManagerCompat
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.CubicBezierEasing
@@ -191,6 +195,7 @@ fun HomeScreen(
                             HorizontalDivider()
                             DropdownMenuItem(text = { Text("Categories") }, onClick = { menu = false; dialog = "categories" })
                             DropdownMenuItem(text = { Text("Repeating entries") }, onClick = { menu = false; dialog = "recurring" })
+                            DropdownMenuItem(text = { Text("Payment capture") }, onClick = { menu = false; dialog = "capture" })
                             DropdownMenuItem(
                                 text = { Text(if (appLock) "App lock: on" else "App lock: off") },
                                 onClick = { menu = false; onAppLockChange(!appLock) },
@@ -271,6 +276,7 @@ fun HomeScreen(
         "recurring" -> RecurringDialog(recurring, onStopRecurring) { dialog = null }
         "categories" -> CategoriesDialog(onAdd = { dialog = "new-category" }) { dialog = null }
         "new-category" -> NewCategoryDialog { dialog = "categories" }
+        "capture" -> CaptureDialog { dialog = null }
     }
 
     if (editingBudget) BudgetDialog(budget) {
@@ -571,6 +577,32 @@ private fun CategoriesDialog(onAdd: () -> Unit, onClose: () -> Unit) {
         },
         confirmButton = { TextButton(onClose) { Text("Done") } },
         dismissButton = { TextButton(onAdd) { Text("Add") } },
+    )
+}
+
+@Composable
+private fun CaptureDialog(onClose: () -> Unit) {
+    val context = LocalContext.current
+    val on = remember { NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName) }
+    val openSettings = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); onClose() }
+    // Ask to post our own "add this?" notifications first, then open notification access.
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { openSettings() }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Payment capture: ${if (on) "on" else "off"}") },
+        text = {
+            Text(
+                "Paisa Trail can read payment notifications from UPI apps and bank SMS and offer to add each one. " +
+                    "You decide on every entry, and nothing leaves your phone.\n\n" +
+                    if (on) "To turn it off, switch off Paisa Trail in notification access." else "To turn it on, allow Paisa Trail in notification access.",
+            )
+        },
+        confirmButton = {
+            TextButton({
+                if (Build.VERSION.SDK_INT >= 33 && !on) permission.launch(Manifest.permission.POST_NOTIFICATIONS) else openSettings()
+            }) { Text("Open settings") }
+        },
+        dismissButton = { TextButton(onClose) { Text("Close") } },
     )
 }
 

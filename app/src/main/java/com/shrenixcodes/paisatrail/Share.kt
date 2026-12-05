@@ -16,5 +16,11 @@ private val debitWords = Regex("""\b(debited|paid|spent|sent|withdrawn|purchase)
 /** "Rs 500 credited to your a/c" is income; "debited ... credited to shop@upi" is still a payment. */
 fun looksLikeIncome(text: String): Boolean = creditWords.containsMatchIn(text) && !debitWords.containsMatchIn(text)
 
+private val otp = Regex("""\b(OTP|one[- ]time password)\b""", RegexOption.IGNORE_CASE)
+
+/** A completed debit or credit, not a promo ("get ₹100 cashback") or an OTP for one. */
+fun looksLikeTransaction(text: String): Boolean =
+    (debitWords.containsMatchIn(text) || creditWords.containsMatchIn(text)) && !otp.containsMatchIn(text)
+
 /** A request from outside the app to open the add sheet; [id] makes each request distinct. */
 data class AddRequest(val paise: Long?, val income: Boolean = false, val id: Long = System.nanoTime())

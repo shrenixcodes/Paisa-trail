@@ -12,6 +12,13 @@ class ShareTest {
         assert(!looksLikeIncome("Paid ₹99 to Chai Point"))
     }
 
+    @Test fun spotsTransactionsNotPromosOrOtps() {
+        assert(looksLikeTransaction("Rs.250.00 debited from A/c XX1234 to VPA shop@upi"))
+        assert(looksLikeTransaction("You have received INR 1,200 from Ravi"))
+        assert(!looksLikeTransaction("Get ₹100 cashback on your next recharge!"))
+        assert(!looksLikeTransaction("OTP 482913 for payment of Rs 500. Amount will be debited. Do not share."))
+    }
+
     @Test fun findsRupeeAmounts() {
         assertEquals(250_00L, findAmount("Rs.250.00 debited from A/c XX1234 to VPA shop@upi"))
         assertEquals(1200_50L, findAmount("INR 1,200.50 spent on your card"))

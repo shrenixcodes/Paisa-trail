@@ -161,7 +161,7 @@ class MainActivity : FragmentActivity() {
 
     private fun handle(intent: Intent?) {
         when (intent?.action) {
-            Intent.ACTION_SEND -> {
+            Intent.ACTION_SEND, ACTION_CAPTURE -> {
                 val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
                 request.value = AddRequest(text?.let(::findAmount), income = text != null && looksLikeIncome(text))
             }
@@ -171,6 +171,7 @@ class MainActivity : FragmentActivity() {
 
     companion object {
         const val ACTION_ADD = "com.shrenixcodes.paisatrail.ADD"
+        const val ACTION_CAPTURE = "com.shrenixcodes.paisatrail.CAPTURE"
     }
 }
 
