@@ -33,7 +33,7 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
                     today.value = LocalDate.now()
-                    appScope.launch { db.addDueRecurring(LocalDate.now()) }
+                    write { db.addDueRecurring(LocalDate.now()) }
                     val now = LocalDateTime.now()
                     delay(Duration.between(now, now.toLocalDate().plusDays(1).atStartOfDay()).toMillis() + 1_000)
                 }
@@ -48,12 +48,12 @@ class MainActivity : ComponentActivity() {
                 val rules by db.recurring().all().collectAsState(initial = emptyList())
                 HomeScreen(
                     expenses,
-                    onSave = { appScope.launch { dao.save(it) } },
-                    onDelete = { appScope.launch { dao.delete(it) } },
-                    onImport = { appScope.launch { dao.insertAll(it) } },
+                    onSave = { write { dao.save(it) } },
+                    onDelete = { write { dao.delete(it) } },
+                    onImport = { write { dao.insertAll(it) } },
                     recurring = rules,
-                    onAddRecurring = { appScope.launch { db.recurring().add(it) } },
-                    onStopRecurring = { appScope.launch { db.recurring().delete(it) } },
+                    onAddRecurring = { write { db.recurring().add(it) } },
+                    onStopRecurring = { write { db.recurring().delete(it) } },
                     today = today.value,
                     request = request.value,
                     onRequestHandled = { request.value = null },
@@ -62,6 +62,12 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    /** Every database write goes through here, so the widget always matches the app. */
+    private fun write(block: suspend () -> Unit) = appScope.launch {
+        block()
+        refreshWidgets(applicationContext)
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -30,6 +30,9 @@ interface ExpenseDao {
 
     @Upsert suspend fun save(expense: Expense)
     @Insert suspend fun insertAll(expenses: List<Expense>)
+
+    @Query("SELECT COALESCE(SUM(paise), 0) FROM Expense WHERE isIncome = 0 AND createdAt >= :from AND createdAt < :to")
+    suspend fun spentBetween(from: Long, to: Long): Long
     @Delete suspend fun delete(expense: Expense)
 }
 

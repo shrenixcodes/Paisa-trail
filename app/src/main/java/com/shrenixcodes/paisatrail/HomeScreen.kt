@@ -270,6 +270,7 @@ fun HomeScreen(
     if (editingBudget) BudgetDialog(budget) {
         budget = it
         prefs.edit().putLong("budget", it).apply()
+        scope.launch { refreshWidgets(context) }
         editingBudget = false
     }
 
