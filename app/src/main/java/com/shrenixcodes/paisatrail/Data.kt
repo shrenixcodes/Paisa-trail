@@ -40,7 +40,7 @@ abstract class AppDb : RoomDatabase() {
         @Volatile private var instance: AppDb? = null
         fun get(context: Context): AppDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDb::class.java, "paisa.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(*allMigrations)
                 .build().also { instance = it }
         }
     }
@@ -52,3 +52,6 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
         db.execSQL("ALTER TABLE Expense ADD COLUMN isIncome INTEGER NOT NULL DEFAULT 0")
     }
 }
+
+/** Every migration, oldest first. A getter so it never sees a migration before it is initialised. */
+val allMigrations get() = arrayOf(MIGRATION_1_2)
