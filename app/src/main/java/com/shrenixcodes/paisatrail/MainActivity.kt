@@ -63,7 +63,10 @@ class MainActivity : ComponentActivity() {
 
     private fun handle(intent: Intent?) {
         when (intent?.action) {
-            Intent.ACTION_SEND -> request.value = AddRequest(intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.let(::findAmount))
+            Intent.ACTION_SEND -> {
+                val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+                request.value = AddRequest(text?.let(::findAmount), income = text != null && looksLikeIncome(text))
+            }
             ACTION_ADD -> request.value = AddRequest(null)
         }
     }

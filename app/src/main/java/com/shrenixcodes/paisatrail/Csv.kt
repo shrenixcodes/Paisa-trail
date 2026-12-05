@@ -14,10 +14,10 @@ private val stamp = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
 fun toCsv(expenses: List<Expense>, zone: ZoneId = ZoneId.systemDefault()): String =
     buildString {
-        appendLine("date,amount_inr,category,note")
+        appendLine("date,type,amount_inr,category,note")
         expenses.forEach {
             val date = Instant.ofEpochMilli(it.createdAt).atZone(zone).format(stamp)
-            appendLine("$date,${paiseInput(it.paise)},${cell(it.category)},${cell(it.note)}")
+            appendLine("$date,${if (it.isIncome) "income" else "expense"},${paiseInput(it.paise)},${cell(it.category)},${cell(it.note)}")
         }
     }
 

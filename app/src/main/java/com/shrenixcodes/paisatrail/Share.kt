@@ -10,5 +10,11 @@ fun findAmount(text: String): Long? = amountInText.findAll(text)
     .filterNot { notPayment.containsMatchIn(text.substring(maxOf(0, it.range.first - 20), it.range.first)) }
     .firstNotNullOfOrNull { parsePaise(it.groupValues[1]) }
 
+private val creditWords = Regex("""\b(credited|received|deposited|refunded)\b""", RegexOption.IGNORE_CASE)
+private val debitWords = Regex("""\b(debited|paid|spent|sent|withdrawn|purchase)\b""", RegexOption.IGNORE_CASE)
+
+/** "Rs 500 credited to your a/c" is income; "debited ... credited to shop@upi" is still a payment. */
+fun looksLikeIncome(text: String): Boolean = creditWords.containsMatchIn(text) && !debitWords.containsMatchIn(text)
+
 /** A request from outside the app to open the add sheet; [id] makes each request distinct. */
 data class AddRequest(val paise: Long?, val income: Boolean = false, val id: Long = System.nanoTime())

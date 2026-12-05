@@ -5,6 +5,13 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ShareTest {
+    @Test fun tellsIncomeFromPayments() {
+        assert(looksLikeIncome("Rs 500.00 credited to your A/c XX1234 by VPA friend@upi"))
+        assert(looksLikeIncome("You have received INR 1,200 from Ravi"))
+        assert(!looksLikeIncome("Rs.250 debited from A/c XX1234 and credited to shop@upi"))
+        assert(!looksLikeIncome("Paid ₹99 to Chai Point"))
+    }
+
     @Test fun findsRupeeAmounts() {
         assertEquals(250_00L, findAmount("Rs.250.00 debited from A/c XX1234 to VPA shop@upi"))
         assertEquals(1200_50L, findAmount("INR 1,200.50 spent on your card"))
