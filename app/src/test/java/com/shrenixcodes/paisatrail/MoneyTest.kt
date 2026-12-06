@@ -39,4 +39,23 @@ class MoneyTest {
         assertEquals("₹1,000.00", formatPaise(1000_00))
         assertEquals("₹1,23,45,678.90", formatPaise(12345678_90))
     }
+
+    @Test fun typesOnKeypad() {
+        fun type(keys: String) = keys.fold("") { acc, k -> typeKey(acc, k) }
+        assertEquals("1250.5", type("1250.5"))
+        assertEquals("0.5", type(".5"))
+        assertEquals("7", type("07"))
+        assertEquals("12.34", type("12.345"))
+        assertEquals("1.23", type("1..2.3"))
+        assertEquals("123456789", type("1234567890"))
+        assertEquals("12", type("123\b"))
+        assertEquals("", type("\b"))
+        assertEquals(125050L, parsePaise(type("1250.5")))
+    }
+
+    @Test fun showsTypedAmountGrouped() {
+        assertEquals("1,250.5", displayInput("1250.5"))
+        assertEquals("12,34,567", displayInput("1234567"))
+        assertEquals("0.", displayInput("0."))
+    }
 }

@@ -31,9 +31,25 @@ fun projectMonth(spent: Long, dayOfMonth: Int, daysInMonth: Int): Long? =
     if (dayOfMonth < 4 || spent <= 0) null else spent * daysInMonth / dayOfMonth
 
 /** Indian grouping: 12345678 paise -> "₹1,23,456.78". Built by hand so digits stay ASCII in any locale. */
-fun formatPaise(paise: Long): String {
-    val rupees = (paise / 100).toString()
-    val grouped = if (rupees.length <= 3) rupees
-    else rupees.dropLast(3).reversed().chunked(2).joinToString(",").reversed() + "," + rupees.takeLast(3)
-    return "₹$grouped.${(paise % 100).toString().padStart(2, '0')}"
+fun formatPaise(paise: Long): String =
+    "₹${groupIndian((paise / 100).toString())}.${(paise % 100).toString().padStart(2, '0')}"
+
+/** "1234567" -> "12,34,567". */
+fun groupIndian(digits: String): String =
+    if (digits.length <= 3) digits
+    else digits.dropLast(3).reversed().chunked(2).joinToString(",").reversed() + "," + digits.takeLast(3)
+
+/** Keypad typing: [key] is a digit, '.' or '\b' (backspace). Keeps at most 9 rupee digits and 2 decimals. */
+fun typeKey(current: String, key: Char): String = when {
+    key == '\b' -> current.dropLast(1)
+    key == '.' -> if ('.' in current) current else current.ifEmpty { "0" } + "."
+    !key.isDigit() -> current
+    '.' in current -> if (current.substringAfter('.').length < 2) current + key else current
+    current == "0" -> key.toString()
+    current.length < 9 -> current + key
+    else -> current
 }
+
+/** Keypad text as the hero shows it: "1250.5" -> "1,250.5". */
+fun displayInput(text: String): String =
+    if ('.' in text) groupIndian(text.substringBefore('.')) + "." + text.substringAfter('.') else groupIndian(text)

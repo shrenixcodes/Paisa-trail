@@ -7,6 +7,9 @@ val builtInCategories = linkedMapOf(
     "Food" to "🍜", "Travel" to "🚌", "Bills" to "🧾", "Shopping" to "🛍️", "Other" to "✨",
 )
 
+/** Kinds of income; the sheet offers these instead of expense categories. */
+val incomeCategories = listOf("Salary", "Refund", "Gift", "Income")
+
 /** Expense categories the user added, as name to emoji, in the order they were added. */
 val customCategories = mutableStateListOf<Pair<String, String>>()
 
