@@ -16,15 +16,12 @@ import android.widget.Toast
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -274,34 +271,38 @@ class MainActivity : FragmentActivity() {
 
 @Composable
 private fun LockScreen(onUnlock: () -> Unit) {
-    Surface(Modifier.fillMaxSize()) {
+    val p = palette
+    Box(Modifier.fillMaxSize().background(p.bg).padding(32.dp)) {
         Column(
-            Modifier.fillMaxSize().padding(32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+            Modifier.align(Alignment.Center),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("🔒", style = MaterialTheme.typography.displayMedium)
-            Text("Paisa Trail is locked", style = MaterialTheme.typography.titleMedium)
-            Button(onUnlock) { Text("Unlock") }
+            Box(Modifier.size(72.dp).background(p.accent, RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
+                Sym(R.drawable.ic_sym_lock, tint = p.onAccent, size = 32.dp)
+            }
+            Text("Paisa Trail is locked", style = Type.title, color = p.text1)
+            Text("Unlock to see your spending", style = Type.body, color = p.text2)
         }
+        BigButton("Unlock", onUnlock, Modifier.align(Alignment.BottomCenter))
     }
 }
 
 @Composable
 private fun UpdateDialog(release: Release, busy: Boolean, onUpdate: () -> Unit, onLater: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = { if (!busy) onLater() },
-        title = { Text("Update to ${release.version}?") },
+    BoldDialog(
+        "Update to ${release.version}?",
+        onDismiss = { if (!busy) onLater() },
         text = {
             Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
-                Text(release.notes.ifBlank { "A new version of Paisa Trail is ready." }.take(1_500))
+                Text(release.notes.ifBlank { "A new version of Paisa Trail is ready." }.take(1_500), style = Type.body)
                 if (busy) {
                     Spacer(Modifier.height(12.dp))
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = palette.accent, trackColor = palette.surface3)
                 }
             }
         },
-        confirmButton = { TextButton(onUpdate, enabled = !busy) { Text(if (busy) "Downloading…" else "Update") } },
-        dismissButton = { TextButton(onLater, enabled = !busy) { Text("Not now") } },
+        confirm = { DialogButton(if (busy) "Downloading…" else "Update", onUpdate, Tone.Accent, enabled = !busy) },
+        dismiss = { DialogButton("Not now", onLater, enabled = !busy) },
     )
 }

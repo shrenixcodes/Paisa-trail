@@ -4,7 +4,11 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
 import androidx.glance.Button
+import androidx.glance.ButtonDefaults
+import androidx.glance.color.ColorProvider
+import androidx.glance.unit.ColorProvider as Fixed
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
@@ -44,19 +48,30 @@ class SpendWidget : GlanceAppWidget() {
         val label = month.format(DateTimeFormatter.ofPattern("MMMM"))
         provideContent {
             GlanceTheme {
-                val small = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp)
+                // The app's Bold palette: surface-1, text-1/2, lime accent.
+                val surface = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF131614))
+                val text1 = ColorProvider(day = Color(0xFF0B0E0C), night = Color(0xFFF3F6F4))
+                val text2 = ColorProvider(day = Color(0xFF5B645F), night = Color(0xFF9BA5A0))
+                val small = TextStyle(color = text2, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 Column(
-                    GlanceModifier.fillMaxSize().cornerRadius(16.dp).background(GlanceTheme.colors.widgetBackground)
-                        .padding(12.dp).clickable(actionStartActivity(open)),
+                    GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(surface)
+                        .padding(16.dp).clickable(actionStartActivity(open)),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Spent in $label", style = small)
-                    Text(formatPaise(spent), style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 22.sp, fontWeight = FontWeight.Bold))
+                    Text("SPENT IN ${label.uppercase()}", style = small)
+                    Text(formatPaise(spent), style = TextStyle(color = text1, fontSize = 24.sp, fontWeight = FontWeight.Bold))
                     if (budget > 0) {
                         Text(if (spent > budget) "${formatPaise(spent - budget)} over budget" else "${formatPaise(budget - spent)} left", style = small)
                     }
-                    Spacer(GlanceModifier.height(6.dp))
-                    Button("+ Add", onClick = actionStartActivity(add))
+                    Spacer(GlanceModifier.height(8.dp))
+                    Button(
+                        "+ Add",
+                        onClick = actionStartActivity(add),
+                        colors = ButtonDefaults.buttonColors(
+                            backgroundColor = Fixed(Color(0xFFD4FF3A)),
+                            contentColor = Fixed(Color(0xFF0A0C0B)),
+                        ),
+                    )
                 }
             }
         }
