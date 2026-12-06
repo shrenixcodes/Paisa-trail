@@ -1,11 +1,11 @@
 package com.shrenixcodes.paisatrail
 
 import android.graphics.Bitmap
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
@@ -47,15 +47,18 @@ class ScreenshotTest {
         ctx.getSharedPreferences("settings", 0).edit().putLong("budget", 15_000_00).commit()
 
         ActivityScenario.launch(MainActivity::class.java).use {
-            rule.waitUntil(10_000) { rule.onAllNodesWithText("Received", substring = true).fetchSemanticsNodes().isNotEmpty() }
-            Thread.sleep(1_000)
+            rule.waitUntil(10_000) { rule.onAllNodesWithText("received", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            Thread.sleep(1_500) // let the entrance and chart animations settle
             shot("home")
-            // The list sits below the summary card; scroll to it for a second shot.
-            rule.onNode(hasScrollToIndexAction()).performScrollToIndex(2)
-            Thread.sleep(800)
+            // History, through the overview's "See all".
+            rule.onNode(hasScrollToIndexAction()).performScrollToIndex(6)
+            rule.onNodeWithText("See all").performClick()
+            rule.waitUntil(10_000) { rule.onAllNodesWithText("History").fetchSemanticsNodes().isNotEmpty() }
+            Thread.sleep(1_000)
             shot("list")
-            rule.onNodeWithText("+  Add expense").performClick()
+            rule.onNodeWithContentDescription("Add expense").performClick()
             rule.waitUntil(10_000) { rule.onAllNodesWithText("New expense").fetchSemanticsNodes().isNotEmpty() }
+            "250".forEach { rule.onNodeWithText(it.toString()).performClick() }
             Thread.sleep(1_500)
             shot("add")
         }

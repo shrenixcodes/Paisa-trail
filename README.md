@@ -5,9 +5,9 @@
 An offline-first Android expense tracker built for UPI. Log spending and income in seconds, see where the month is going, and turn payment SMS and notifications into entries with a tap. Your data never leaves your phone.
 
 <p>
-  <img src="docs/screenshots/home.png" width="260" alt="Month summary with budget, forecast and category breakdown">
-  <img src="docs/screenshots/list.png" width="260" alt="Expenses grouped by day">
-  <img src="docs/screenshots/add.png" width="260" alt="Adding an expense">
+  <img src="docs/screenshots/home.png" width="260" alt="Overview: month total, budget pace, daily spend and categories">
+  <img src="docs/screenshots/list.png" width="260" alt="History grouped by day with filters">
+  <img src="docs/screenshots/add.png" width="260" alt="Adding an expense on the keypad">
 </p>
 
 ## Download
@@ -17,10 +17,10 @@ Every build is signed with the same key, so new versions install over old ones a
 
 ## Features
 
-- **Fast entry**: amount, category, note and date in one sheet; keyboard Next/Done flow; edit or delete any entry, with Undo
+- **Fast entry**: a built-in keypad, category tiles, note and date in one sheet; edit or delete any entry, with Undo
 - **Income too**: salary, refunds and gifts, with received and net per month
 - **Month at a glance**: total spent, daily chart, category breakdown, change vs last month, a month-end forecast and a 6-month trend you can tap through
-- **Monthly budget**: amount left, and a warning when you're on pace to go over
+- **Monthly budget**: amount left, a pace marker for today, and a warning when you're on pace to go over
 - **From UPI to entry**
   - Share a bank SMS to Paisa Trail and the amount is filled in (credits open as income)
   - Optional payment capture: reads payment notifications from UPI and bank apps and offers each one as a tap-to-add notification
@@ -33,7 +33,7 @@ Every build is signed with the same key, so new versions install over old ones a
 - **Quick add from anywhere**: Quick Settings tile, an optional pinned notification with + Expense / + Income, launcher shortcuts and the widget
 - **In-app updates**: checks GitHub once a day (or from the menu) and installs new versions on tap
 - **Accessible**: TalkBack-friendly labels and headings, large-text layouts, and respects the phone's "Remove animations" setting
-- **Dark mode**, splash screen, haptics and restrained motion
+- **Bold dark design** (with a matching light theme), Manrope type, Material Symbols icons, haptics and restrained motion
 
 ## Privacy
 
@@ -47,7 +47,10 @@ Kotlin, Jetpack Compose (Material 3), Room, Glance and BiometricPrompt. One acti
 
 | File | What it does |
 | --- | --- |
-| `HomeScreen.kt` | The whole UI: summary card, list, add/edit sheet, dialogs |
+| `HomeScreen.kt` | App state, navigation between Overview and History, the ⋮ menu |
+| `Overview.kt`, `History.kt` | The two screens: month summary and charts; day-grouped entries with search and filters |
+| `Sheets.kt` | Keypad add/edit and budget sheets, settings dialogs |
+| `Ui.kt`, `Theme.kt` | Design tokens from the Figma file and the shared pieces: pills, tiles, keypad, press feedback |
 | `Data.kt` | Room database, DAO and migrations (v1 → v2 adds income, v2 → v3 adds repeats) |
 | `Money.kt` | Rupee parsing and Indian-grouped formatting (₹1,23,456.78), forecast |
 | `Share.kt` | Finds the amount in SMS text, tells credits from debits, skips OTPs and promos |

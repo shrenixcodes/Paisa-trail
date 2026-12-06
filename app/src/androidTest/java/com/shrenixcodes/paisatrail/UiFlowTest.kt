@@ -24,6 +24,8 @@ class UiFlowTest {
     }
 
     private fun waitFor(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitForDescription(text: String) =
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription(text).fetchSemanticsNodes().isNotEmpty() }
     private fun waitGone(text: String) = try {
         rule.waitUntil(10_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
     } catch (e: Throwable) {
@@ -33,20 +35,21 @@ class UiFlowTest {
 
     @Test fun addEditDeleteAndUndo() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            waitFor("No expenses yet")
-            rule.onNodeWithText("+  Add expense").performClick()
+            waitFor("Your trail starts here")
+            rule.onNodeWithContentDescription("Add expense").performClick()
             waitFor("New expense")
-            rule.onNodeWithText("Amount").performTextInput("250")
-            rule.onNodeWithText("Note (optional)").performTextInput("Chai test")
+            "250".forEach { rule.onNodeWithText(it.toString()).performClick() }
+            rule.onNodeWithContentDescription("Amount, ₹250").assertExists()
+            rule.onNodeWithContentDescription("Note").performTextInput("Chai test")
             rule.onNodeWithText("Save expense").performScrollTo().performClick()
             waitGone("New expense")
             waitFor("Chai test")
-            // Accessibility: month arrows are labelled for TalkBack.
-            rule.onNodeWithContentDescription("Previous month").assertHasClickAction()
+            // Accessibility: the month switch is labelled for TalkBack.
+            rule.onNodeWithContentDescription("Month:", substring = true).assertHasClickAction()
 
             rule.onNodeWithText("Chai test").performClick()
             waitFor("Edit expense")
-            rule.onNodeWithText("Delete expense").performScrollTo().performClick()
+            rule.onNodeWithContentDescription("Delete expense").performClick()
             waitGone("Chai test")
             waitFor("Undo")
             rule.onNodeWithText("Undo").performClick()
@@ -57,14 +60,14 @@ class UiFlowTest {
     @Test fun sharedPaymentSmsOpensPrefilledExpense() {
         share("Rs.480.00 debited from A/c XX1234 to VPA cafe@upi").use {
             waitFor("New expense")
-            waitFor("480")
+            waitForDescription("Amount, ₹480")
         }
     }
 
     @Test fun sharedCreditSmsOpensAsIncome() {
         share("Rs 500.00 credited to your A/c XX1234 by VPA friend@upi").use {
             waitFor("New income")
-            waitFor("500")
+            waitForDescription("Amount, ₹500")
         }
     }
 
