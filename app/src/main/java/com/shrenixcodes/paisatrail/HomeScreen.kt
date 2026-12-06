@@ -90,7 +90,6 @@ private val csvTypes = arrayOf("text/csv", "text/comma-separated-values", "text/
 
 private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy")
 
-private val easeOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
 
 private fun localDay(millis: Long): LocalDate =
     Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
