@@ -301,7 +301,7 @@ private fun CategoryChoice(name: String, selected: Boolean, onClick: () -> Unit)
     val shape = RoundedCornerShape(52.dp * 0.32f)
     Column(
         Modifier.width(64.dp).clip(RoundedCornerShape(16.dp))
-            .selectable(selected, role = Role.RadioButton, onClick = onClick),
+            .selectable(selected, role = Role.RadioButton, onClick = onClick).padding(bottom = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -314,7 +314,7 @@ private fun CategoryChoice(name: String, selected: Boolean, onClick: () -> Unit)
 private fun NewCategoryChoice(onClick: () -> Unit) {
     val p = palette
     Column(
-        Modifier.width(64.dp).tap(RoundedCornerShape(16.dp), label = "New category", onClick = onClick),
+        Modifier.width(64.dp).tap(RoundedCornerShape(16.dp), label = "New category", onClick = onClick).padding(bottom = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {

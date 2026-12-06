@@ -245,7 +245,7 @@ private fun BudgetCard(spent: Long, budget: Long, month: YearMonth, today: Local
     Panel(modifier.tap(RoundedCornerShape(24.dp), label = "Edit budget", onClick = onBudget)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Monthly budget", Modifier.weight(1f), style = Type.bodyStrong, color = p.text1)
-            Money(budget, big = Type.amount, color = p.text2)
+            Text(formatPaise(budget).removeSuffix(".00"), style = Type.amount, color = p.text2)
         }
         val pace = if (isCurrent) today.dayOfMonth.toFloat() / month.lengthOfMonth() else null
         Canvas(Modifier.fillMaxWidth().height(14.dp).clearAndSetSemantics {}) {

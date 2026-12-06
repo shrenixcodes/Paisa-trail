@@ -233,7 +233,10 @@ fun ExpenseRow(e: Expense, today: LocalDate, withDay: Boolean, onEdit: () -> Uni
         },
         backgroundContent = {
             Box(
-                Modifier.fillMaxSize().background(p.negative).padding(end = 24.dp),
+                // Only while swiping: otherwise its edge shows around the card's rounded corners.
+                Modifier.fillMaxSize()
+                    .background(if (state.dismissDirection == SwipeToDismissBoxValue.EndToStart) p.negative else androidx.compose.ui.graphics.Color.Transparent)
+                    .padding(end = 24.dp),
                 contentAlignment = Alignment.CenterEnd,
             ) { Sym(R.drawable.ic_sym_delete, tint = androidx.compose.ui.graphics.Color.White) }
         },
